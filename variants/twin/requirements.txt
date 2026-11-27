@@ -1,0 +1,11 @@
+# web control + digital twin (python3 variants/twin/twin.py)
+mujoco>=3.2
+numpy>=1.24
+scipy>=1.10
+websockets>=13
+pyserial>=3.5       # the real robot (--real)
+evdev>=1.6          # Joy-Cons (Linux, hid-nintendo); the page runs without it
+# rebuilding assets, test_twin.py, render_variants.py
+trimesh>=4
+manifold3d>=3
+pillow>=10

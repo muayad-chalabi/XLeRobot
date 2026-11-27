@@ -1,0 +1,15 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "lerobot_robot_xlerobot_lite"
+version = "0.1.0"
+description = "XLeRobot Lite robot plugin for lerobot: 2 spool wheels, arms on top, 3 buses (RobotConfig.register_subclass 'xlerobot_lite')"
+requires-python = ">=3.10"
+dependencies = [
+    "lerobot[feetech]",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["lerobot_robot_xlerobot_lite"]

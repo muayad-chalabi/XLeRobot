@@ -1,0 +1,46 @@
+{
+  "_comment": "The real robot (twin.py --real): Feetech STS3215 buses per variant. Motor names are the twin's joint names. A motor is {id, sign} or just its id.",
+  "baud": 1000000,
+  "variants": {
+    "default": {
+      "_buses": "upstream XLeRobot: port1 = left arm + head, port2 = right arm + LeKiwi (software/src/robots/xlerobot). All 12 V.",
+      "buses": {
+        "port1": {"volt": "high", "motors": {"left_1": 1, "left_2": 2, "left_3": 3, "left_4": 4, "left_5": 5, "left_6": 6,
+                                             "head_pan": 7, "head_tilt": 8}},
+        "port2": {"volt": "high", "motors": {"right_1": 1, "right_2": 2, "right_3": 3, "right_4": 4, "right_5": 5, "right_6": 6,
+                                             "left_wheel": 7, "back_wheel": 8, "right_wheel": 9}}
+      },
+      "swap": ["port1", "port2"]
+    },
+    "lite": {
+      "_buses": "each 12 V arm on its own bus, the 7.4 V spool-wheel servos on a third",
+      "buses": {
+        "left_arm": {"volt": "high", "motors": {"left_1": 1, "left_2": 2, "left_3": 3, "left_4": 4, "left_5": 5, "left_6": 6}},
+        "right_arm": {"volt": "high", "motors": {"right_1": 1, "right_2": 2, "right_3": 3, "right_4": 4, "right_5": 5, "right_6": 6}},
+        "base": {"volt": "low", "motors": {"left_wheel": {"id": 6, "sign": 1}, "right_wheel": {"id": 5, "sign": -1}}}
+      },
+      "swap": ["left_arm", "right_arm"]
+    },
+    "max": {
+      "_buses": "each 12 V arm on its own bus; the 7.4 V mecanum wheels (upstream xlerobot_mecanum IDs and order) and Z racks on a third",
+      "buses": {
+        "left_arm": {"volt": "high", "motors": {"left_1": 1, "left_2": 2, "left_3": 3, "left_4": 4, "left_5": 5, "left_6": 6}},
+        "right_arm": {"volt": "high", "motors": {"right_1": 1, "right_2": 2, "right_3": 3, "right_4": 4, "right_5": 5, "right_6": 6}},
+        "base": {"volt": "low", "motors": {
+          "front_left_wheel": {"id": 7, "sign": -1}, "front_right_wheel": {"id": 8, "sign": 1},
+          "rear_left_wheel": {"id": 9, "sign": -1}, "rear_right_wheel": {"id": 10, "sign": 1},
+          "left_z": {"id": 3, "sign": 1}, "right_z": {"id": 1, "sign": -1}}}
+      },
+      "swap": ["left_arm", "right_arm"]
+    }
+  },
+  "_sign": "servo direction for a wheel rolling the robot forward (default: upstream's matrix, sign 1) and for Z up. The mecanum signs reproduce upstream xlerobot_mecanum's matrix; Lite's wheels and Max's racks are mirrored pairs. Check them on blocks on the first run.",
+  "ports": {},
+  "_ports": "{bus: USB serial number or device path}; empty = detect: each bus is matched by the IDs that answer and its voltage (high = 12 V, low = 7.4 V). 'Swap arms' in the web UI pins the two arm buses in real_robot.local.json.",
+  "arms": {"max_speed": 2.5, "_max_speed": "rad/s: the most a goal position may move per second"},
+  "wheels": {"max_steps": 3400, "acc": 50, "_acc": "Feetech acceleration register, 100 steps/s^2 per unit; 0 = none"},
+  "z": {"kp": 4.0, "max_speed_mm_s": 60.0, "deadband_mm": 0.5, "home_speed_mm_s": 15.0, "home_torque_limit": 350,
+        "_home_torque_limit": "0..1000 (0.1 %) while homing against the bottom cap", "margin_mm": 5.0},
+  "watchdog_s": 0.5,
+  "_watchdog_s": "wheels and Z stop when no command has arrived for this long"
+}

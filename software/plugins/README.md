@@ -19,6 +19,11 @@ code under `../src/` — nothing was moved or renamed.
   (`--robot.type=xlerobot_2wheels`).
 - `lerobot_robot_xlerobot_mecanum/` — the mecanum-wheel base
   (`--robot.type=xlerobot_mecanum`).
+- `lerobot_robot_xlerobot_lite/` — XLeRobot Lite: 2 spool wheels, arms on top,
+  three buses (`--robot.type=xlerobot_lite`). See [variants/lite](../../variants/lite/README.md).
+- `lerobot_robot_xlerobot_max/` — XLeRobot Max: 4 mecanum wheels, rack-and-pinion
+  shoulder Z axes, three buses (`--robot.type=xlerobot_max`; needs the Lite plugin).
+  See [variants/max](../../variants/max/README.md).
 - `lerobot_teleoperator_xlerobot_vr/` — the VR teleoperator
   (`--teleop.type=xlerobot_vr`).
 
@@ -30,7 +35,12 @@ pip install -e software/plugins/lerobot_robot_xlerobot
 pip install -e software/plugins/lerobot_robot_xlerobot_2wheels
 pip install -e software/plugins/lerobot_robot_xlerobot_mecanum
 pip install -e software/plugins/lerobot_teleoperator_xlerobot_vr
+pip install -e software/plugins/lerobot_robot_xlerobot_lite
+pip install -e software/plugins/lerobot_robot_xlerobot_max
 ```
+
+`python software/plugins/test_variant_plugins.py` checks the Lite and Max plugins
+without hardware.
 
 ## Verifying discovery
 
@@ -40,7 +50,7 @@ from lerobot.utils.import_utils import register_third_party_plugins
 register_third_party_plugins()
 from lerobot.robots.config import RobotConfig
 from lerobot.robots.utils import make_robot_from_config
-for t in ['xlerobot', 'xlerobot_mecanum', 'xlerobot_2wheels']:
+for t in ['xlerobot', 'xlerobot_mecanum', 'xlerobot_2wheels', 'xlerobot_lite', 'xlerobot_max']:
     print(t, '->', make_robot_from_config(RobotConfig.get_choice_class(t)(id='test')))
 "
 ```

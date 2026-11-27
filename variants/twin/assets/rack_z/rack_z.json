@@ -1,0 +1,87 @@
+{
+  "units": "mm",
+  "frame": "robot: origin on the floor under the cart centre, x forward, y left, z up",
+  "travel": 478.0,
+  "carriage_z": [
+    217.0,
+    695.0
+  ],
+  "pinion_radius": 18.0,
+  "pinion_phase": 0.2315946791206036,
+  "moving_kg": 1.0291336844626036,
+  "spring_force_N": 12.262500000000001,
+  "servo_stall_Nm": 1.91,
+  "servo_speed_mm_s": 84.82300164692441,
+  "ends": {
+    "left": {
+      "pinion_axis": [
+        -6.0,
+        307.5,
+        177.0
+      ],
+      "arm_pan_on_plate": [
+        20.0,
+        303.0,
+        257.0
+      ],
+      "arm_up": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "spring_strip": {
+        "x": 59.0,
+        "y": 283.5,
+        "top": 796.0,
+        "carriage_dz": 70.0
+      },
+      "cable": {
+        "carriage": [
+          -67.5,
+          303.0,
+          -90.0
+        ],
+        "anchor": [
+          -58.5,
+          258.0,
+          410.0
+        ]
+      }
+    },
+    "right": {
+      "pinion_axis": [
+        -6.0,
+        -307.5,
+        177.0
+      ],
+      "arm_pan_on_plate": [
+        20.0,
+        -303.0,
+        257.0
+      ],
+      "arm_up": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "spring_strip": {
+        "x": 59.0,
+        "y": -283.5,
+        "top": 796.0,
+        "carriage_dz": 70.0
+      },
+      "cable": {
+        "carriage": [
+          -67.5,
+          -303.0,
+          -90.0
+        ],
+        "anchor": [
+          -58.5,
+          -258.0,
+          410.0
+        ]
+      }
+    }
+  }
+}

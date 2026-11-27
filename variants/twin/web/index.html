@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XLeRobot Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/" } }
+</script>
+</head>
+<body>
+<div id="view"></div>
+
+<header class="bar">
+  <div class="brand">
+    <span class="dot" id="conn" title="connection"></span>
+    <strong id="title">XLeRobot</strong>
+    <span class="seg" id="variants" title="Switch the variant (rebuilds the twin)"></span>
+    <span class="muted" id="mode-tag">digital twin</span>
+  </div>
+  <div class="bar-actions">
+    <button id="btn-estop" class="estop real-only" title="Wheels and Z: torque off. Arms and head: hold where they are. (Esc)">Stop <kbd>Esc</kbd></button>
+    <label class="toggle"><input type="checkbox" id="follow" checked> Follow</label>
+    <button id="btn-view" title="Reset the camera">View</button>
+    <button id="btn-reset" title="Put the robot back at the origin, arms home">Reset</button>
+  </div>
+</header>
+
+<aside class="panel left" id="status">
+  <section>
+    <h2>Base <span class="tag" id="base-kind">–</span></h2>
+    <div class="row"><span>Speed</span><b id="base-v">0.00 m/s</b></div>
+    <div class="row holo-only"><span>Strafe</span><b id="base-vy">0.00 m/s</b></div>
+    <div class="row"><span>Turn</span><b id="base-w">0 °/s</b></div>
+    <div class="row"><span>Speed level</span><span class="seg" id="levels"></span></div>
+    <div class="row"><span>Position</span><b id="base-pos">0.00, 0.00 m · 0°</b></div>
+  </section>
+  <section class="z-only">
+    <h2><span id="z-label">Z</span></h2>
+    <div id="z-axes"></div>
+    <div class="small muted" id="lift-note"></div>
+  </section>
+  <section class="head-only">
+    <h2>Head</h2>
+    <div class="row"><span>Pan · tilt</span><b id="head">–</b></div>
+  </section>
+  <section>
+    <h2>Arms</h2>
+    <div class="row"><span>Left</span><b id="arm-left">–</b></div>
+    <div class="row"><span>Right</span><b id="arm-right">–</b></div>
+  </section>
+  <section>
+    <h2>Controllers</h2>
+    <div class="row"><span>Keyboard</span><span class="small muted">click the 3D view first</span></div>
+    <div id="gamepads" class="small muted">No gamepad. Press a button on one to connect it.</div>
+    <div id="joycons" class="small muted">No Joy-Con. Pair them over Bluetooth; they are picked up automatically.</div>
+  </section>
+  <div class="foot small muted"><span id="simtime">t = 0 s</span> · <span id="rtf">1.00× real time</span></div>
+</aside>
+
+<aside class="panel right" id="help">
+  <section id="real" class="real-only">
+    <h2>Real robot <button class="link" id="swap-arms" title="The left and right arm buses are the wrong way round">swap arms</button></h2>
+    <div id="real-groups"></div>
+    <div id="real-msg" class="small"></div>
+  </section>
+  <h2>Controls <button class="link" id="help-toggle">hide</button></h2>
+  <div id="help-body"></div>
+</aside>
+
+<div id="loading" class="loading">Loading the robot…</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

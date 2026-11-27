@@ -19,6 +19,14 @@
 
 *Built upon the giants: [LeRobot](https://github.com/huggingface/lerobot), [SO-100/SO-101](https://github.com/TheRobotStudio/SO-ARM100), [Lekiwi](https://github.com/SIGRobotics-UIUC/LeKiwi), [Bambot](https://github.com/timqian/bambot)*
 
+> **This fork adds two canonical variants: [XLeRobot Lite and XLeRobot Max](variants/README.md).**
+> - **Lite** (~$560): two 7.4 V spool wheels, no head, arms and laptop on the flipped top tray, the electronics hidden in a box made of the top two trays.
+> - **Max** (~$770): four 7.4 V mecanum wheels, the same box with the laptop on top, and each arm on its own rack-and-pinion shoulder Z axis (floor to an 80 cm shelf).
+>
+> Both have their own README and BOM and LeRobot plugins (`xlerobot_lite`, `xlerobot_max`). One web page with a live digital twin drives all three robots from the keyboard, a gamepad or Joy-Cons: [`variants/twin`](variants/twin/README.md).
+>
+> ![XLeRobot, Lite and Max](variants/docs/lineup.png)
+
 <table>
   <tr>
     <td><img src="https://github.com/user-attachments/assets/17e31979-bd5e-4790-be70-566ea8bb181e" width="250"/></td>

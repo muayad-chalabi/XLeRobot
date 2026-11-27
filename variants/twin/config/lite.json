@@ -1,0 +1,189 @@
+{
+  "variant": "lite",
+  "title": "XLeRobot Lite",
+  "_variant": "Two 200 mm spool wheels on 7.4 V STS3215s under the raised bottom tray (casters kept), no head, top tray flipped with the arms and laptop on it, middle tray raised against it: a closed box for the electronics.",
+  "cart": {
+    "casters": true,
+    "trays": {
+      "bottom": [
+        217.0,
+        false
+      ],
+      "middle": [
+        593.5,
+        false
+      ],
+      "top": [
+        683.5,
+        true
+      ]
+    },
+    "_trays": "tray bottoms above the floor (mm), flipped"
+  },
+  "base": {
+    "type": "spool",
+    "center_y": 0.165,
+    "servo_inward": true,
+    "max_torque": 1.0,
+    "_max_torque": "N\u00b7m per wheel: STS3215 7.4 V stall 1.91 N\u00b7m; LeRobot's EEPROM limit (Max_Torque_Limit 50 %) halves it",
+    "kv": 20.0,
+    "friction": 1.2
+  },
+  "drive": {
+    "_comment": "Speed levels are fractions of max_speed / max_turn.",
+    "max_speed": 0.25,
+    "max_strafe": 0.25,
+    "max_turn": 1.2,
+    "accel": 0.6,
+    "turn_accel": 3.0,
+    "speed_levels": [
+      0.4,
+      0.7,
+      1.0
+    ],
+    "speed_level": 1,
+    "_measured": "wheel test bench: ~50 rpm unloaded, 21-25 rpm under the robot's weight"
+  },
+  "arms": {
+    "mount": "top",
+    "z": 773.5,
+    "left": {
+      "pan_axis": [
+        0.11,
+        0.15
+      ]
+    },
+    "right": {
+      "pan_axis": [
+        0.11,
+        -0.15
+      ]
+    },
+    "kp": 50.0,
+    "damping": 0.6,
+    "armature": 0.028,
+    "frictionloss": 0.05,
+    "max_torque": 2.94,
+    "_max_torque": "N\u00b7m: STS3215 12 V stall (30 kg\u00b7cm)"
+  },
+  "laptop": {
+    "pos": [
+      -0.075,
+      0.0,
+      0.7735
+    ],
+    "size": [
+      0.32,
+      0.22
+    ],
+    "open_deg": 110
+  },
+  "electronics_box": 3,
+  "chassis": {
+    "mass": 10.0,
+    "com": [
+      0.0,
+      0.0,
+      0.42
+    ]
+  },
+  "_frame": "Robot frame: origin on the floor under the cart centre, x forward (across the cart), y left (along the cart), z up. Lengths in metres unless noted (_mm keys and tray heights in mm).",
+  "colors": {
+    "cart": [
+      0.85,
+      0.87,
+      0.86,
+      1.0
+    ],
+    "cart_frame": [
+      0.62,
+      0.64,
+      0.66,
+      1.0
+    ],
+    "casters": [
+      0.15,
+      0.15,
+      0.15,
+      1.0
+    ],
+    "lift_printed": [
+      0.96,
+      0.45,
+      0.12,
+      1.0
+    ],
+    "lift_hardware": [
+      0.55,
+      0.57,
+      0.6,
+      1.0
+    ],
+    "lift_screw": [
+      0.78,
+      0.66,
+      0.35,
+      1.0
+    ],
+    "wheel_fork": [
+      0.24,
+      0.42,
+      0.72,
+      1.0
+    ],
+    "wheel": [
+      0.82,
+      0.82,
+      0.84,
+      1.0
+    ],
+    "servo": [
+      0.12,
+      0.12,
+      0.12,
+      1.0
+    ],
+    "arm_printed": [
+      0.97,
+      0.75,
+      0.2,
+      1.0
+    ],
+    "arm_motor": [
+      0.12,
+      0.12,
+      0.12,
+      1.0
+    ],
+    "rack_printed": [
+      0.96,
+      0.45,
+      0.12,
+      1.0
+    ],
+    "aluminium": [
+      0.72,
+      0.74,
+      0.77,
+      1.0
+    ],
+    "laptop": [
+      0.22,
+      0.24,
+      0.27,
+      1.0
+    ],
+    "battery": [
+      0.2,
+      0.22,
+      0.25,
+      1.0
+    ],
+    "board": [
+      0.1,
+      0.45,
+      0.25,
+      1.0
+    ]
+  }
+}

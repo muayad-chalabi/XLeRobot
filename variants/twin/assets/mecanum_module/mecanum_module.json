@@ -1,0 +1,16 @@
+{
+  "units": "mm",
+  "frame": "X = axle (servo inboard at -X), Y = driving direction, Z = up, origin = wheel centre",
+  "wheel_radius": 50.0,
+  "wheel_width": 50.0,
+  "shelf_underside_above_floor": 133.5,
+  "x_extent": [
+    -112.45,
+    25.0
+  ],
+  "y_extent": [
+    -45.0,
+    45.0
+  ],
+  "bottom_z": -22.0
+}

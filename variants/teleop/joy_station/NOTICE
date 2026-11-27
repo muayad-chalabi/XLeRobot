@@ -1,0 +1,44 @@
+Joy Station
+Copyright (c) 2026 muayad-chalabi — MIT License (see LICENSE)
+
+This project includes or is derived from the following third-party work.
+
+viewer/
+  NormaCore station-viewer (https://github.com/norma-core/norma-core,
+  software/station/clients/station-viewer, commit 5f4f805)
+  Copyright (c) 2025 NormaCore.Dev — MIT License (see viewer/LICENSE)
+  Modified: Joy-Con panel, Joy-Con control source in the bus card, target-pose overlay,
+  configurable station address; upstream docs removed.
+
+viewer/public/devices/so101/
+  SO-101 arm URDF and meshes from TheRobotStudio SO-ARM100
+  (https://github.com/TheRobotStudio/SO-ARM100), Apache License 2.0, as bundled with
+  station-viewer.
+
+viewer/public/devices/elrobot/
+  ElRobot URDF and meshes from NormaCore (https://github.com/norma-core/norma-core,
+  hardware/elrobot), Apache License 2.0, as bundled with station-viewer.
+
+bridge/teleop.py
+  The Joy-Con-to-end-effector mapping (stick/button layout, workspace limits, pitch/roll
+  targets) follows box2ai-robotics/lerobot-joycon2
+  (https://github.com/box2ai-robotics/lerobot-joycon2), Apache License 2.0. The logic was
+  re-implemented and changed (direct orientation mapping, IK fallback, start from the arm's
+  current pose).
+
+bridge/so101_ik.py
+  The SO101 kinematic chain (link offsets, joint limits) and the Levenberg-Marquardt solver
+  behaviour match box2ai-robotics/lerobot-kinematics and Peter Corke's Robotics Toolbox for
+  Python (MIT); the code here is a new, minimal implementation.
+
+tracker/hand_landmarker.task
+  MediaPipe Hand Landmarker model, Copyright Google LLC, Apache License 2.0
+  (https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker).
+
+NormaCore station (not included)
+  setup.sh downloads the station binary from the NormaCore GitHub releases
+  (MIT License) into station/. It is not part of this repository.
+
+Joy Station is not affiliated with or endorsed by NormaCore, TheRobotStudio, Box2AI or
+Nintendo. "Joy-Con" and "Nintendo Switch" are trademarks of Nintendo, used here only to
+describe compatible hardware.
