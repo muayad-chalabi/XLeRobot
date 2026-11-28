@@ -153,6 +153,11 @@ button.ok-btn.on, button.ok-btn:active { background: var(--ok); border-color: va
 #wc-table .wc-trim b { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11px; width: 34px; display: inline-block; }
 #wc-table .wc-single { display: flex; gap: 4px; }
 #wc-table .wc-single button { font-size: 11px; padding: 1px 6px; }
+.wc-auto { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+#wc-auto-log { margin-top: 6px; max-height: 120px; overflow: auto; color: var(--muted); }
+#wc-auto-log:empty { display: none; }
+#wc-auto-log div + div { margin-top: 2px; }
 
 @media (max-width: 900px) {
   .panel.right { display: none; }

@@ -515,6 +515,7 @@ function wcClose() {
   $('wheel-cal').classList.add('hidden');
   wcRunning = false;
   send({ type: 'real_wheel_test_stop' });
+  send({ type: 'real_wheel_autocal_stop' });
 }
 $('wc-close').onclick = wcClose;
 $('wheel-cal').addEventListener('click', e => { if (e.target.id === 'wheel-cal') wcClose(); });
@@ -530,6 +531,8 @@ $('wc-speed').addEventListener('input', () => {
   $('wc-speed-val').textContent = `${(+$('wc-speed').value).toFixed(1)} rad/s`;
   if (wcRunning) wcSendStart();
 });
+$('wc-auto-start').onclick = () => send({ type: 'real_wheel_autocal_start', speed: +$('wc-speed').value });
+$('wc-auto-stop').onclick = () => send({ type: 'real_wheel_autocal_stop' });
 
 let wcTableSig = '';
 function wcRenderNow(r) {
@@ -580,7 +583,30 @@ function wcRenderNow(r) {
     meas.textContent = m.pos != null ? m.pos.toFixed(2) : '–';
     meas.classList.toggle('wc-mismatch', m.target != null && m.pos != null && Math.abs(m.target) > 0.05
       && Math.abs(m.pos - m.target) > 0.15 * Math.abs(m.target));
+    const trim = r.wheel_trim && r.wheel_trim[n];
+    if (trim) {
+      for (const dir of ['pos', 'neg']) {
+        const inp = row.querySelector(`input[data-trim="${dir}"]`);
+        if (inp && document.activeElement !== inp && Math.abs(+inp.value - trim[dir]) > 0.002) {
+          inp.value = trim[dir];
+          row.querySelector(`b[data-trim-val="${dir}"]`).textContent = trim[dir].toFixed(2);
+        }
+      }
+    }
   }
+  wcAutoRender(r);
+}
+
+function wcAutoRender(r) {
+  const a = r.wheel_autocal;
+  $('wc-auto-start').classList.toggle('on', !!(a && a.running));
+  $('wc-auto-status').textContent = a && a.running ? `calibrating${a.current ? ': ' + a.current.replace('_wheel', '') : '…'}` : '';
+  const log = (a && a.log) || [];
+  $('wc-auto-log').innerHTML = log.map(e => {
+    const ok = e.measured != null && Math.abs(e.measured - e.target) < 0.1 * Math.max(0.3, Math.abs(e.target));
+    return `<div class="${ok ? '' : 'warn'}">${esc(e.wheel.replace('_wheel', ''))} ${e.direction}: target ${e.target.toFixed(2)} `
+      + `→ ${e.measured != null ? e.measured.toFixed(2) : 'no reading'} rad/s (trim ${e.trim.toFixed(2)})</div>`;
+  }).join('');
 }
 
 // ------------------------------------------------------------------ frame loop

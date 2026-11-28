@@ -146,6 +146,44 @@ def main():
     r.sim[2].motors[1] = R.SimMotor(7.4, 2048, stops=(1600, 20000))
     check(wait(lambda: r.state("right_z") == "off", 3), "a motor that was never there is picked up later")
 
+    print("wheel calibration")
+    wheel_names = list(t.meta["wheel_module"]["wheels"])
+    w0 = wheel_names[0]              # works for any variant's wheel naming (diff, mecanum, omni3)
+    r.set_group("wheels", "on")      # the "stop" test above left them off
+    time.sleep(0.3)
+    manual = t.handle(1, {"type": "real_wheel_test_start", "pattern": "forward", "speed": 1.2})
+    check(manual["errors"] == [], f"a manual pattern test drives every wheel ({manual['errors']})")
+    time.sleep(0.4)
+    measured = {n: r.measured(n) for n in wheel_names}
+    check(all(abs(v) > 0.1 for v in measured.values()), f"every wheel is moving ({measured})")
+    t.handle(1, {"type": "real_wheel_test_stop"})
+    time.sleep(0.2)
+    check(abs(r.measured(w0)) < 0.05, "stopping the test actually stops the wheels")
+
+    r.set_wheel_trim(w0, "neg", 0.6)       # stand in for a servo that under-responds in reverse
+    t.handle(1, {"type": "real_wheel_test_start", "pattern": "single", "wheel": w0, "direction": "neg", "speed": 1.5})
+    time.sleep(0.5)
+    biased = r.measured(w0)
+    t.handle(1, {"type": "real_wheel_test_stop"})
+    check(biased is not None and abs(biased - (-0.9)) < 0.15, f"the biased trim shows up as a weak response ({biased:.2f} rad/s, not -1.5)")
+
+    autocal = t.handle(1, {"type": "real_wheel_autocal_start", "speed": 1.5})
+    check(autocal["errors"] == [], f"auto-calibrate starts ({autocal['errors']})")
+    check(wait(lambda: t.wheel_autocal is not None and not t.wheel_autocal["running"], 20.0),
+          "auto-calibrate finishes on its own")
+    log = {(e["wheel"], e["direction"]): e for e in t.wheel_autocal["log"]}
+    check(len(log) == 2 * len(wheel_names) and all(abs(e["measured"] - e["target"]) < 0.1 for e in log.values()),
+          f"it converges every wheel/direction to its target ({log})")
+    check(abs(r.get_wheel_trim(w0)["neg"] - 1.0) < 0.05,
+          f"it corrects the biased trim back towards 1.0 ({r.get_wheel_trim(w0)['neg']:.3f})")
+    t.handle(1, {"type": "real_wheel_test_start", "pattern": "single", "wheel": w0, "direction": "neg", "speed": 1.5})
+    time.sleep(0.5)
+    fixed = r.measured(w0)
+    t.handle(1, {"type": "real_wheel_test_stop"})
+    check(fixed is not None and abs(fixed - (-1.5)) < 0.1, f"and the real response now matches the target ({fixed:.2f} rad/s)")
+    time.sleep(0.2)
+    check(abs(r.measured(w0)) < 0.05, "stopping clears the override here too")
+
     print("arm goal ramp")
     t.running = False                       # command directly, without the twin
     time.sleep(0.1)

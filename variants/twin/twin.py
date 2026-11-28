@@ -36,7 +36,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(HERE, "web")
 CTRL_RATE = 50.0        # Hz: teleop + IK (joy_station runs at 60 Hz)
 PHYS_CHUNK = 0.01       # s of physics per real-time sync
-WHEEL_TEST_MAX_S = 20.0  # a calibration test auto-stops after this long, in case the page disconnects
+WHEEL_TEST_MAX_S = 20.0  # a manual calibration test auto-stops after this long, in case the page disconnects
+AUTOCAL_SETTLE_S = 0.5   # per step: let the servo's velocity loop settle before reading it back
+AUTOCAL_ITERS = 3        # correction passes per wheel/direction (converges fast: the response is near-linear)
 
 
 class Twin:
@@ -58,8 +60,10 @@ class Twin:
         self.running = True
         self.rtf = 1.0
         self.robot = self.link = None
-        self.wheel_test = None          # None, or {wheel_name: rad/s} while a calibration test is running
+        self.wheel_test = None          # None, or {wheel_name: rad/s} while a manual calibration test is running
         self.wheel_test_started = 0.0
+        self.wheel_autocal = None       # None, or {"running", "current", "log"} while auto-calibrating
+        self._autocal_stop = threading.Event()
         if real is not None:
             from real import RealLink
             from robot import Robot, sim_ports
@@ -79,6 +83,8 @@ class Twin:
             keep = ({s: dict(a.q) for s, a in self.teleop.arms.items()}, dict(self.teleop.z), dict(self.teleop.head))
         self.teleop.reset()
         self.wheel_test = None
+        self.wheel_autocal = None
+        self._autocal_stop.set()
         if keep:
             for s, a in self.teleop.arms.items():
                 a.q = keep[0][s]
@@ -201,6 +207,20 @@ class Twin:
             with self.tlock:
                 errs = self._wheel_cal(msg)
             return {"type": "real_result", "request": kind, "errors": errs}
+        if kind == "real_wheel_autocal_start":
+            if not self.link:
+                return {"type": "error", "message": "not connected to the real robot (start with --real)"}
+            errs = self._start_autocal(msg)
+            return {"type": "real_result", "request": kind, "errors": errs}
+        if kind == "real_wheel_autocal_stop":
+            if not self.link:
+                return {"type": "error", "message": "not connected to the real robot (start with --real)"}
+            self._autocal_stop.set()
+            with self.tlock:
+                self.wheel_test = None
+                if self.wheel_autocal:
+                    self.wheel_autocal = {**self.wheel_autocal, "running": False, "current": None}
+            return {"type": "real_result", "request": kind, "errors": []}
         if kind.startswith("real_"):
             if not self.link:
                 return {"type": "error", "message": "not connected to the real robot (start with --real)"}
@@ -267,6 +287,57 @@ class Twin:
         return [] if all(self.robot.state(n) == "on" for n in names) else \
             ["set Wheels to Follow for the real motors to move"]
 
+    # ------------------------------------------------------------------ auto wheel calibration
+    def _start_autocal(self, msg):
+        """Spawns a background thread: for each wheel, for each direction, drive it alone and read its
+        own measured speed back, correcting that wheel's trim until measured matches target. Returns
+        right away; progress streams through state()["real"]["wheel_autocal"]."""
+        if self.wheel_autocal and self.wheel_autocal.get("running"):
+            return ["already calibrating: stop it first"]
+        names = list(self.meta["wheel_module"]["wheels"])
+        speed = max(0.3, min(4.0, float(msg.get("speed", 1.5))))
+        with self.tlock:
+            self.wheel_autocal = {"running": True, "current": None, "log": []}
+        self._autocal_stop.clear()
+        threading.Thread(target=self._autocal_run, args=(names, speed), daemon=True, name="wheel-autocal").start()
+        return []
+
+    def _autocal_run(self, names, speed):
+        r = self.robot
+        if not all(r.state(n) == "on" for n in names):
+            r.set_group("wheels", "on")
+            time.sleep(0.3)
+        for name in names:
+            if self._autocal_stop.is_set() or not self.running:
+                break
+            for direction, sign in (("pos", 1), ("neg", -1)):
+                if self._autocal_stop.is_set() or not self.running:
+                    break
+                target = sign * speed
+                trim = r.get_wheel_trim(name)[direction]
+                measured = None
+                for _ in range(AUTOCAL_ITERS):
+                    if self._autocal_stop.is_set() or not self.running:
+                        break
+                    with self.tlock:
+                        self.wheel_autocal = {**self.wheel_autocal, "current": f"{name} {direction}"}
+                        self.wheel_test = {n: (target if n == name else 0.0) for n in names}
+                        self.wheel_test_started = time.monotonic()
+                    time.sleep(AUTOCAL_SETTLE_S)
+                    measured = r.measured(name)
+                    if measured is None or abs(measured) < 0.05:
+                        break          # missing, or not responding: nothing to correct against
+                    trim = max(0.5, min(1.5, trim * (target / measured)))
+                    r.set_wheel_trim(name, direction, trim)
+                entry = {"wheel": name, "direction": direction, "target": round(target, 3),
+                         "measured": None if measured is None else round(measured, 3), "trim": round(trim, 3)}
+                with self.tlock:
+                    self.wheel_autocal = {**self.wheel_autocal, "log": self.wheel_autocal["log"] + [entry]}
+        with self.tlock:
+            self.wheel_test = None
+            if self.wheel_autocal:
+                self.wheel_autocal = {**self.wheel_autocal, "running": False, "current": None}
+
     def state(self):
         m, d, t = self.m, self.d, self.teleop
         with self.lock:
@@ -299,6 +370,7 @@ class Twin:
             out["real"] = self.robot.status()
             out["real"]["disabled"] = self.link.disabled()
             out["real"]["wheel_test"] = dict(self.wheel_test) if self.wheel_test else None
+            out["real"]["wheel_autocal"] = self.wheel_autocal
         return out
 
     # ------------------------------------------------------------------ scene for the browser

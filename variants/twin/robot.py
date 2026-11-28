@@ -524,9 +524,12 @@ class Bus(threading.Thread):
             elif m.kind == "wheel":
                 v = 0.0
                 if m.state == "on" and fresh and m.target is not None:
-                    v = m.sign * m.target * STEPS / (2 * math.pi)
-                trim = self.robot.get_wheel_trim(m.name)
-                v *= trim["pos"] if v >= 0 else trim["neg"]
+                    # trim is keyed by the target's own sign (the wheel's "forward"/"backward" in the
+                    # robot frame, the same direction the calibration UI and patterns use) -- not by the
+                    # sign of v below, which also carries m.sign (the mounting flip) and would otherwise
+                    # swap the two buckets on every wheel mounted the other way round.
+                    trim = self.robot.get_wheel_trim(m.name)
+                    v = m.sign * m.target * (trim["pos"] if m.target >= 0 else trim["neg"]) * STEPS / (2 * math.pi)
                 lim = cfg["wheels"]["max_steps"]
                 spd[m.id] = sm_encode(max(-lim, min(lim, v)), 15).to_bytes(2, "little")
             else:
@@ -857,8 +860,10 @@ class Robot:
 
     # ------------------------------------------------------------ wheel trim (direction-asymmetry fix)
     def get_wheel_trim(self, name):
-        """{"pos", "neg"}: multiplier on this wheel's goal speed, by the sign of the command actually sent to
-        the servo (not the robot-frame direction), so it corrects the servo/gearbox's own asymmetry."""
+        """{"pos", "neg"}: multiplier on this wheel's goal speed, keyed by its own target's sign (the
+        robot-frame direction the calibration UI uses: "pos" rolls the robot forward). Since a given
+        motor's mounting sign is fixed, each bucket still corresponds to one consistent physical servo
+        direction, so this corrects the servo/gearbox's own forward/backward asymmetry either way."""
         t = self.wheel_trim.get(name, {})
         return {"pos": float(t.get("pos", 1.0)), "neg": float(t.get("neg", 1.0))}
 

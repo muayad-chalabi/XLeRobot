@@ -75,9 +75,10 @@
   <div class="modal">
     <div class="modal-head"><b>Wheel calibration</b><button class="link" id="wc-close">close</button></div>
     <div class="modal-body">
-      <p class="small muted">Drive a pattern and watch each wheel's <b>target</b> vs <b>measured</b> speed. If one
-        direction runs slower than the other, raise that wheel's trim for that direction (or lower the other
-        wheel's) until measured matches target. Saved immediately; applies live while a test runs.</p>
+      <p class="small muted"><b>Auto-calibrate</b> spins each wheel alone, reads its own measured speed back, and
+        corrects its trim until measured matches target — no watching required. Or drive a pattern below and watch
+        each wheel's <b>target</b> vs <b>measured</b> speed yourself, nudging trim by hand. Saved immediately;
+        applies live while a test runs.</p>
       <div class="row">
         <span>Pattern</span>
         <select id="wc-pattern"></select>
@@ -93,6 +94,14 @@
         <span class="small muted" id="wc-running"></span>
       </div>
       <table id="wc-table"></table>
+      <div class="wc-auto">
+        <div class="row">
+          <button id="wc-auto-start" class="ok-btn" title="Spins each wheel alone, both directions, and corrects its trim from its own measured speed until it matches the target. A few seconds per wheel.">Auto-calibrate</button>
+          <button id="wc-auto-stop">Stop</button>
+          <span class="small muted" id="wc-auto-status"></span>
+        </div>
+        <div id="wc-auto-log" class="small mono"></div>
+      </div>
     </div>
   </div>
 </div>
