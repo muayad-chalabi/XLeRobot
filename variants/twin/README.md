@@ -102,6 +102,7 @@ Any controller the browser maps to the standard layout works (Xbox, PlayStation,
   - As in joy_station, each joint's recorded range maps onto its joint limits. Set `"invert": true` for a joint that turns the wrong way. Follow is disabled until a bus is calibrated.
   - Goal positions are rate-limited to `arms.max_speed`.
 - **Wheels** run in velocity mode, with the variant's kinematics. They stop when commands stop for 0.5 s. A wheel that is not following stops the twin's base as well.
+  - **Calibrating asymmetric driving** (e.g. "backward turns a little", "right turn drifts"): *Calibrate wheels* on the Wheels group opens a panel that drives a fixed pattern (forward/backward/rotate/strafe, or a single wheel on its own) at a dialled speed and shows each wheel's target next to its measured speed (amber when they don't match). Each wheel has a **forward/reverse trim** (0.5–1.5×) applied to its own goal speed by the direction actually sent to the servo — raise the weaker direction's trim until measured matches target. Saved to `config/real_robot.local.json` per variant and applied immediately, live, while a test runs.
 - **Z (Max)** runs in velocity mode, with a P loop on the unwrapped encoder count.
   - Z won't follow until it is referenced: *Home* drives each carriage down at low torque until it stalls on its bottom cap; *Z = 0 here* does the same if the carriages already sit there.
   - A carriage that moves against its command stops with a fault: flip its `sign`.

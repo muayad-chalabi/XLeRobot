@@ -245,7 +245,10 @@ class BaseDrive:
         return self.wheels()
 
     def wheels(self):
-        R, v, vy, w = self.wm["radius"], self.v, self.vy, self.w
+        return self._wheels_for(self.v, self.vy, self.w)
+
+    def _wheels_for(self, v, vy, w):
+        R = self.wm["radius"]
         if self.kind == "diff":
             h = self.wm["track"] / 2
             return {"left_wheel": (v - w * h) / R, "right_wheel": (v + w * h) / R}
@@ -258,6 +261,22 @@ class BaseDrive:
             t = math.radians(a - 90.0)
             out[name] = (math.cos(t) * v + math.sin(t) * vy + self.wm["base_radius"] * w) / R
         return out
+
+    # calibration: wheel speeds for a fixed test pattern, independent of the accel ramp / held inputs
+    PATTERNS = {"forward": (1.0, 0.0, 0.0), "backward": (-1.0, 0.0, 0.0),
+                "rotate_left": (0.0, 0.0, 1.0), "rotate_right": (0.0, 0.0, -1.0),
+                "strafe_left": (0.0, 1.0, 0.0), "strafe_right": (0.0, -1.0, 0.0)}
+
+    def pattern_wheels(self, pattern, speed):
+        """wheel speeds (rad/s) for a named calibration pattern, scaled so the fastest wheel runs at
+        `speed` rad/s (so the dial means the same thing for every pattern and every base kind), or None."""
+        body = self.PATTERNS.get(pattern)
+        if body is None:
+            return None
+        unit = self._wheels_for(*body)
+        peak = max((abs(v) for v in unit.values()), default=0.0) or 1.0
+        scale = speed / peak
+        return {n: v * scale for n, v in unit.items()}
 
 
 class Teleop:

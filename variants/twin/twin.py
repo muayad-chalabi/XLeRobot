@@ -36,6 +36,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(HERE, "web")
 CTRL_RATE = 50.0        # Hz: teleop + IK (joy_station runs at 60 Hz)
 PHYS_CHUNK = 0.01       # s of physics per real-time sync
+WHEEL_TEST_MAX_S = 20.0  # a calibration test auto-stops after this long, in case the page disconnects
 
 
 class Twin:
@@ -57,6 +58,8 @@ class Twin:
         self.running = True
         self.rtf = 1.0
         self.robot = self.link = None
+        self.wheel_test = None          # None, or {wheel_name: rad/s} while a calibration test is running
+        self.wheel_test_started = 0.0
         if real is not None:
             from real import RealLink
             from robot import Robot, sim_ports
@@ -75,6 +78,7 @@ class Twin:
         if self.link:                    # real robot: only the twin's base pose resets, the motors stay put
             keep = ({s: dict(a.q) for s, a in self.teleop.arms.items()}, dict(self.teleop.z), dict(self.teleop.head))
         self.teleop.reset()
+        self.wheel_test = None
         if keep:
             for s, a in self.teleop.arms.items():
                 a.q = keep[0][s]
@@ -111,6 +115,16 @@ class Twin:
         with self.lock:
             return set().union(*self.keys.values()) if self.keys else set()
 
+    def _apply_wheel_test(self):
+        """Call with tlock held, right after teleop.update(): overrides teleop.wheels for a calibration
+        test (--real only), so both the real motors (via RealLink) and the twin's simulated wheels show it."""
+        if self.wheel_test is None:
+            return
+        if time.monotonic() - self.wheel_test_started > WHEEL_TEST_MAX_S:
+            self.wheel_test = None
+            return
+        self.teleop.wheels = dict(self.wheel_test)
+
     def gamepads(self):
         with self.lock:
             return {f"{c}:{i}": p for c, pads in self.pads.items() for i, p in pads.items()}
@@ -122,6 +136,7 @@ class Twin:
         for _ in range(max(1, round(seconds * CTRL_RATE))):
             self.teleop.set_gamepads(self.gamepads())
             self.teleop.update(1.0 / CTRL_RATE, set(keys))
+            self._apply_wheel_test()
             if self.link:
                 self.link.after_update()
             self._apply()
@@ -136,6 +151,7 @@ class Twin:
             with self.tlock:
                 self.teleop.set_gamepads(self.gamepads())
                 self.teleop.update(period, keys)
+                self._apply_wheel_test()
                 if self.link:
                     self.link.after_update()
             nxt += period
@@ -179,10 +195,19 @@ class Twin:
     def handle(self, client, msg):
         """Returns a reply for this client, or None."""
         kind = msg.get("type")
+        if kind in ("real_wheel_test_start", "real_wheel_test_stop", "real_wheel_trim_set", "real_wheel_trim_reset"):
+            if not self.link:
+                return {"type": "error", "message": "not connected to the real robot (start with --real)"}
+            with self.tlock:
+                errs = self._wheel_cal(msg)
+            return {"type": "real_result", "request": kind, "errors": errs}
         if kind.startswith("real_"):
             if not self.link:
                 return {"type": "error", "message": "not connected to the real robot (start with --real)"}
             errs = self.link.handle(msg)       # talks to the bus threads: no teleop lock needed
+            if kind == "real_estop":
+                with self.tlock:
+                    self.wheel_test = None
             return {"type": "real_result", "request": kind, "errors": errs}
         if kind == "keys":
             with self.lock:
@@ -209,6 +234,38 @@ class Twin:
         elif kind == "speed_level":
             with self.tlock:
                 self.teleop.base.level = min(max(int(msg["level"]), 0), len(self.teleop.base.cfg["speed_levels"]) - 1)
+
+    def _wheel_cal(self, msg):
+        """Wheel calibration messages (tlock held): a live test drive plus per-wheel direction trim, for
+        fixing asymmetric forward/backward or left/right driving (a servo or gearbox that responds
+        differently in its two directions)."""
+        kind = msg["type"]
+        if kind == "real_wheel_trim_set":
+            return self.robot.set_wheel_trim(msg["name"], msg["direction"], msg["value"])
+        if kind == "real_wheel_trim_reset":
+            return self.robot.reset_wheel_trim(msg.get("name"))
+        if kind == "real_wheel_test_stop":
+            self.wheel_test = None
+            return []
+        names = list(self.meta["wheel_module"]["wheels"])
+        pattern = msg["pattern"]
+        speed = max(0.1, min(6.0, float(msg.get("speed", 1.5))))
+        if pattern == "single":
+            wheel, direction = msg["wheel"], msg["direction"]
+            if wheel not in names:
+                return [f"unknown wheel {wheel!r}"]
+            if direction not in ("pos", "neg"):
+                return [f"unknown direction {direction!r}"]
+            cmd = {n: 0.0 for n in names}
+            cmd[wheel] = speed if direction == "pos" else -speed
+        else:
+            cmd = self.teleop.base.pattern_wheels(pattern, speed)
+            if cmd is None:
+                return [f"unknown pattern {pattern!r}"]
+        self.wheel_test = cmd
+        self.wheel_test_started = time.monotonic()
+        return [] if all(self.robot.state(n) == "on" for n in names) else \
+            ["set Wheels to Follow for the real motors to move"]
 
     def state(self):
         m, d, t = self.m, self.d, self.teleop
@@ -241,6 +298,7 @@ class Twin:
         if self.link:
             out["real"] = self.robot.status()
             out["real"]["disabled"] = self.link.disabled()
+            out["real"]["wheel_test"] = dict(self.wheel_test) if self.wheel_test else None
         return out
 
     # ------------------------------------------------------------------ scene for the browser

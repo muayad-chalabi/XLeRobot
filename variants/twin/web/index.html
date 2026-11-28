@@ -71,6 +71,32 @@
   <div id="help-body"></div>
 </aside>
 
+<div id="wheel-cal" class="modal-backdrop hidden">
+  <div class="modal">
+    <div class="modal-head"><b>Wheel calibration</b><button class="link" id="wc-close">close</button></div>
+    <div class="modal-body">
+      <p class="small muted">Drive a pattern and watch each wheel's <b>target</b> vs <b>measured</b> speed. If one
+        direction runs slower than the other, raise that wheel's trim for that direction (or lower the other
+        wheel's) until measured matches target. Saved immediately; applies live while a test runs.</p>
+      <div class="row">
+        <span>Pattern</span>
+        <select id="wc-pattern"></select>
+      </div>
+      <div class="row">
+        <span>Speed</span>
+        <input type="range" id="wc-speed" min="0.3" max="4" step="0.1" value="1.5">
+        <b id="wc-speed-val">1.5 rad/s</b>
+      </div>
+      <div class="row">
+        <button id="wc-start" class="ok-btn">Start</button>
+        <button id="wc-stop">Stop</button>
+        <span class="small muted" id="wc-running"></span>
+      </div>
+      <table id="wc-table"></table>
+    </div>
+  </div>
+</div>
+
 <div id="loading" class="loading">Loading the robot…</div>
 <script type="module" src="app.js"></script>
 </body>

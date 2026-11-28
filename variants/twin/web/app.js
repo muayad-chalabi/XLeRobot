@@ -430,6 +430,9 @@ function groupHtml(g, r) {
         <button data-act="cal" data-group="${g}" data-action="start" title="Torque off; record each joint's range">${bus.calibrated ? 'Recalibrate' : 'Calibrate'}</button></div>`;
     }
   }
+  if (g === 'wheels') {
+    extra = `<div class="grp-actions"><button data-act="wheel_cal" title="Drive a pattern and trim each wheel's forward/backward response">Calibrate wheels</button></div>`;
+  }
   if (g === 'z' && bus) {
     const axes = ms.filter(([, m]) => m.state !== 'missing').map(([n, m]) =>
       `${n.startsWith('left') ? 'L' : 'R'} ${m.referenced ? (m.pos != null ? (m.pos * 1000).toFixed(0) + ' mm' : '') : '<span class="warn">not referenced</span>'}`);
@@ -445,8 +448,10 @@ function groupHtml(g, r) {
     ${extra}</div>`;
 }
 
-let realSig = '', realBuilt = 0;
+let realSig = '', realBuilt = 0, lastReal = null;
 function renderReal(r) {
+  lastReal = r;
+  if (!$('wheel-cal').classList.contains('hidden')) wcRenderNow(r);   // live numbers, even while chips are throttled
   const now = performance.now();
   const sig = JSON.stringify([r.groups, r.buses, Object.values(r.motors).map(m => [m.state, m.fault, m.referenced])]);
   if (sig === realSig && now - realBuilt < 1000) return;
@@ -461,6 +466,7 @@ $('real-groups').addEventListener('click', e => {
   if (!b) return;
   const d = b.dataset;
   if (d.act === 'group') send({ type: 'real_group', group: d.group, state: d.state });
+  else if (d.act === 'wheel_cal') wcOpen();
   else if (d.act === 'cal') {
     if (d.action === 'start' && !confirm('Calibrating turns the torque off on that whole bus: support the arm first. Continue?')) return;
     send({ type: 'real_calibrate', group: d.group, action: d.action });
@@ -483,6 +489,98 @@ function applyDisabled(dis) {
   bodies.forEach((body, i) => {
     for (const mesh of body.children) mesh.material = tint.has(i) ? disabledMat[tint.get(i)] : mesh.userData.material;
   });
+}
+
+// ------------------------------------------------------------------ wheel calibration
+// A test drive overrides the wheel speeds (real + twin) so target and measured can be compared live;
+// trims correct a servo/gearbox that responds differently in its two directions (e.g. "backward turns a
+// little" = one wheel under-responds in reverse). Saved to real_robot.local.json, applied immediately.
+const WC_PATTERNS = [
+  ['forward', 'Forward'], ['backward', 'Backward'],
+  ['rotate_left', 'Rotate left'], ['rotate_right', 'Rotate right'],
+  ['strafe_left', 'Strafe left'], ['strafe_right', 'Strafe right'],
+];
+let wcPatternsBuilt = false, wcRunning = false;
+
+function wcOpen() {
+  if (!wcPatternsBuilt) {
+    wcPatternsBuilt = true;
+    const opts = WC_PATTERNS.filter(([p]) => info.holonomic || !p.startsWith('strafe'));
+    $('wc-pattern').innerHTML = opts.map(([p, label]) => `<option value="${p}">${label}</option>`).join('');
+  }
+  $('wheel-cal').classList.remove('hidden');
+  if (lastReal) wcRenderNow(lastReal);
+}
+function wcClose() {
+  $('wheel-cal').classList.add('hidden');
+  wcRunning = false;
+  send({ type: 'real_wheel_test_stop' });
+}
+$('wc-close').onclick = wcClose;
+$('wheel-cal').addEventListener('click', e => { if (e.target.id === 'wheel-cal') wcClose(); });
+
+function wcSendStart(extra) {
+  wcRunning = true;
+  send({ type: 'real_wheel_test_start', pattern: $('wc-pattern').value, speed: +$('wc-speed').value, ...extra });
+}
+$('wc-start').onclick = () => wcSendStart();
+$('wc-stop').onclick = () => { wcRunning = false; send({ type: 'real_wheel_test_stop' }); };
+$('wc-pattern').addEventListener('change', () => { if (wcRunning) wcSendStart(); });
+$('wc-speed').addEventListener('input', () => {
+  $('wc-speed-val').textContent = `${(+$('wc-speed').value).toFixed(1)} rad/s`;
+  if (wcRunning) wcSendStart();
+});
+
+let wcTableSig = '';
+function wcRenderNow(r) {
+  const wheels = Object.entries(r.motors).filter(([, m]) => m.group === 'wheels');
+  const test = r.wheel_test;
+  wcRunning = !!test;
+  $('wc-start').classList.toggle('on', wcRunning);
+  $('wc-running').textContent = test
+    ? `running: ${Object.entries(test).map(([n, v]) => `${n.replace('_wheel', '')} ${v.toFixed(2)}`).join(', ')}` : '';
+  const sig = JSON.stringify(wheels.map(([n, m]) => [n, m.state]));
+  if (sig !== wcTableSig) {
+    wcTableSig = sig;
+    $('wc-table').innerHTML = `<tr><th>Wheel</th><th>Target</th><th>Measured</th><th>Trim fwd</th><th>Trim rev</th><th></th></tr>` +
+      wheels.map(([n, m]) => {
+        const trim = (r.wheel_trim && r.wheel_trim[n]) || { pos: 1, neg: 1 };
+        return `<tr data-wheel="${esc(n)}">
+          <td class="wc-name">${esc(n.replace('_wheel', '').replace(/_/g, ' '))}<br><span class="muted">id ${m.id}</span></td>
+          <td class="wc-speed-num" data-f="target">–</td>
+          <td class="wc-speed-num" data-f="measured">–</td>
+          <td><div class="wc-trim"><input type="range" min="0.5" max="1.5" step="0.01" value="${trim.pos}" data-trim="pos">
+              <b data-trim-val="pos">${trim.pos.toFixed(2)}</b></div></td>
+          <td><div class="wc-trim"><input type="range" min="0.5" max="1.5" step="0.01" value="${trim.neg}" data-trim="neg">
+              <b data-trim-val="neg">${trim.neg.toFixed(2)}</b></div></td>
+          <td><div class="wc-single">
+              <button data-single="pos" title="Spin this wheel forward on its own">Fwd</button>
+              <button data-single="neg" title="Spin this wheel backward on its own">Rev</button></div></td>
+        </tr>`;
+      }).join('');
+    $('wc-table').querySelectorAll('input[data-trim]').forEach(inp => {
+      inp.addEventListener('input', () => {
+        inp.closest('tr').querySelector(`b[data-trim-val="${inp.dataset.trim}"]`).textContent = (+inp.value).toFixed(2);
+      });
+      inp.addEventListener('change', () => {
+        const row = inp.closest('tr');
+        send({ type: 'real_wheel_trim_set', name: row.dataset.wheel, direction: inp.dataset.trim, value: +inp.value });
+      });
+    });
+    $('wc-table').querySelectorAll('button[data-single]').forEach(b => {
+      b.onclick = () => wcSendStart({ pattern: 'single', wheel: b.closest('tr').dataset.wheel, direction: b.dataset.single });
+    });
+  }
+  for (const [n, m] of wheels) {
+    const row = $('wc-table').querySelector(`tr[data-wheel="${CSS.escape(n)}"]`);
+    if (!row) continue;
+    const tgt = row.querySelector('[data-f="target"]'), meas = row.querySelector('[data-f="measured"]');
+    tgt.textContent = m.target != null ? m.target.toFixed(2) : '–';
+    tgt.classList.toggle('off', m.target == null || m.target === 0);
+    meas.textContent = m.pos != null ? m.pos.toFixed(2) : '–';
+    meas.classList.toggle('wc-mismatch', m.target != null && m.pos != null && Math.abs(m.target) > 0.05
+      && Math.abs(m.pos - m.target) > 0.15 * Math.abs(m.target));
+  }
 }
 
 // ------------------------------------------------------------------ frame loop

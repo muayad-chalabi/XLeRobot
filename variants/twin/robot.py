@@ -525,6 +525,8 @@ class Bus(threading.Thread):
                 v = 0.0
                 if m.state == "on" and fresh and m.target is not None:
                     v = m.sign * m.target * STEPS / (2 * math.pi)
+                trim = self.robot.get_wheel_trim(m.name)
+                v *= trim["pos"] if v >= 0 else trim["neg"]
                 lim = cfg["wheels"]["max_steps"]
                 spd[m.id] = sm_encode(max(-lim, min(lim, v)), 15).to_bytes(2, "little")
             else:
@@ -623,9 +625,12 @@ class Robot:
         self.layout = self.cfg["variants"][variant]
         self.roles = tuple(self.layout["buses"])
         self.pins = dict(self.cfg.get("ports") or {})
+        self.wheel_trim = {}      # motor name -> {"pos": gain, "neg": gain}, applied to its goal speed
         try:
             with open(LOCAL) as f:
-                self.pins.update({k: v for k, v in json.load(f).get("ports", {}).get(variant, {}).items() if v})
+                local = json.load(f)
+                self.pins.update({k: v for k, v in local.get("ports", {}).get(variant, {}).items() if v})
+                self.wheel_trim = {k: dict(v) for k, v in local.get("wheel_trim", {}).get(variant, {}).items()}
         except (OSError, ValueError, AttributeError):
             pass
         self.z_mm_per_rev, self.z_travel_mm = z_mm_per_rev, z_travel_mm
@@ -850,6 +855,46 @@ class Robot:
         e = self._run(bus, bus.calibrate, action)
         return [e] if e else []
 
+    # ------------------------------------------------------------ wheel trim (direction-asymmetry fix)
+    def get_wheel_trim(self, name):
+        """{"pos", "neg"}: multiplier on this wheel's goal speed, by the sign of the command actually sent to
+        the servo (not the robot-frame direction), so it corrects the servo/gearbox's own asymmetry."""
+        t = self.wheel_trim.get(name, {})
+        return {"pos": float(t.get("pos", 1.0)), "neg": float(t.get("neg", 1.0))}
+
+    def set_wheel_trim(self, name, direction, value):
+        m = self.motors.get(name)
+        if m is None or m.kind != "wheel":
+            return [f"{name}: not a wheel motor"]
+        if direction not in ("pos", "neg"):
+            return [f"unknown direction {direction!r}"]
+        trim = self.wheel_trim.setdefault(name, {"pos": 1.0, "neg": 1.0})
+        trim[direction] = max(0.3, min(1.7, float(value)))
+        self._save_wheel_trim()
+        return []
+
+    def reset_wheel_trim(self, name=None):
+        if name is None:
+            for n, m in list(self.motors.items()):
+                if m.kind == "wheel":
+                    self.wheel_trim.pop(n, None)
+        else:
+            self.wheel_trim.pop(name, None)
+        self._save_wheel_trim()
+        return []
+
+    def _save_wheel_trim(self):
+        try:
+            local = {}
+            if os.path.exists(LOCAL):
+                with open(LOCAL) as f:
+                    local = json.load(f)
+            local.setdefault("wheel_trim", {})[self.variant] = self.wheel_trim
+            with open(LOCAL, "w") as f:
+                json.dump(local, f, indent=2)
+        except (OSError, ValueError) as e:
+            print(f"[robot] could not save wheel trim: {e}", flush=True)
+
     def swap_arms(self):
         """Swap the two arm buses (left <-> right), and remember it by serial number."""
         ra, rb = self.layout.get("swap", [None, None])
@@ -901,10 +946,12 @@ class Robot:
             meas = self.measured(name) if m.state != "missing" else None
             motors[name] = {"group": m.group, "bus": m.bus, "id": m.id, "kind": m.kind, "state": m.state, "fault": m.fault,
                             "raw": m.raw, "pos": None if meas is None else round(meas, 4),
+                            "target": None if m.target is None else round(float(m.target), 4),
                             "temp": m.temp, "volt": m.volt, "load": m.load,
                             "referenced": m.z_ref is not None if m.kind == "rack" else None}
         return {"variant": self.variant, "buses": buses, "groups": groups, "motors": motors,
-                "swap": self.layout.get("swap")}
+                "swap": self.layout.get("swap"),
+                "wheel_trim": {n: self.get_wheel_trim(n) for n, m in self.motors.items() if m.kind == "wheel"}}
 
     def close(self):
         """Stop the wheels and Z (torque off); arms keep holding whatever they hold."""

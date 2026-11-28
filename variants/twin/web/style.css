@@ -128,6 +128,32 @@ button.estop:hover { filter: brightness(1.1); border-color: var(--bad); }
 .loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 15px; color: var(--muted); pointer-events: none; }
 .loading.hidden { display: none; }
 
+/* wheel calibration modal */
+.modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: grid; place-items: center; z-index: 50; }
+.modal-backdrop.hidden { display: none; }
+.modal { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 64px); overflow: auto; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px 18px; backdrop-filter: blur(10px); }
+.modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.modal-head b { font-size: 14px; }
+.modal select, .modal input[type="range"] { font: inherit; }
+.modal select { color: var(--ink); background: var(--kbd); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
+.modal input[type="range"] { flex: 1; }
+.modal .row { gap: 8px; }
+.modal .row > span:first-child { flex: none; width: 60px; }
+button.ok-btn.on, button.ok-btn:active { background: var(--ok); border-color: var(--ok); color: #fff; }
+#wc-table { margin-top: 10px; }
+#wc-table th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); padding: 4px 6px; }
+#wc-table td { padding: 4px 6px; font-size: 12px; }
+#wc-table .wc-name { font-weight: 600; white-space: nowrap; }
+#wc-table .wc-speed-num { font-family: "IBM Plex Mono", ui-monospace, monospace; white-space: nowrap; }
+#wc-table .wc-speed-num.off { color: var(--muted); }
+#wc-table .wc-mismatch { color: var(--warn); }
+#wc-table .wc-trim { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+#wc-table .wc-trim input[type="range"] { width: 72px; }
+#wc-table .wc-trim b { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11px; width: 34px; display: inline-block; }
+#wc-table .wc-single { display: flex; gap: 4px; }
+#wc-table .wc-single button { font-size: 11px; padding: 1px 6px; }
+
 @media (max-width: 900px) {
   .panel.right { display: none; }
   .panel.left { width: auto; right: 12px; max-height: 42%; top: auto; bottom: 12px; }
