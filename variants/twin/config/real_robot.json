@@ -17,7 +17,7 @@
       "buses": {
         "left_arm": {"volt": "high", "motors": {"left_1": 1, "left_2": 2, "left_3": 3, "left_4": 4, "left_5": 5, "left_6": 6}},
         "right_arm": {"volt": "high", "motors": {"right_1": 1, "right_2": 2, "right_3": 3, "right_4": 4, "right_5": 5, "right_6": 6}},
-        "base": {"volt": "low", "motors": {"left_wheel": {"id": 6, "sign": 1}, "right_wheel": {"id": 5, "sign": -1}}}
+        "base": {"volt": "low", "motors": {"left_wheel": {"id": 6, "sign": -1}, "right_wheel": {"id": 5, "sign": 1}}}
       },
       "swap": ["left_arm", "right_arm"]
     },
