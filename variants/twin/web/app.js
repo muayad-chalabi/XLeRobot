@@ -168,10 +168,15 @@ function buildHelp() {
     ['Gamepad <span class="muted small">(Start: DRIVE ⇄ ARMS)</span>'],
     ['', `DRIVE: left stick drive${info.holonomic ? ' + strafe' : ' + turn'} · right stick turn${info.head ? ', ↑↓ head tilt · D-pad ←→ head pan' : ''} · D-pad ↑↓ speed level${info.z_axes ? ' · LT/RT Z down/up (hold LB/RB: one arm)' : ''}`],
     ['', `ARMS: left / right stick = left / right arm (↑↓ forward/back, ←→ ${info.z_axes ? 'sideways' : 'pan'}; hold LB / RB: ↑↓ = up/down) · D-pad = left pitch, roll · Y/A, X/B = right pitch, roll · LT / RT gripper · Back home`],
-    ['Joy-Con <span class="muted small">(left stick → left arm, right stick → right arm, always)</span>'],
-    [`${k('Y')} / ${k('D-pad ←')}`, 'motion control on / off (orientation)'],
-    ['', `Stick ↑↓ forward/back, ←→ ${info.z_axes ? 'sideways' : 'pan'} · ZR/ZL gripper · Home/Capture home · +/− re-calibrate (lay it flat). With motion on, tilting and twisting the Joy-Con turns the gripper; motion off, it has no pitch/roll.`],
-    ['', `R/L (shoulder) drives the base forward, stick click back · SL turn left, SR turn right — either Joy-Con, at the same time as the stick drives its arm.`],
+    ['Joy-Con <span class="muted small">(left → left arm, right → right arm; buttons only, not the stick)</span>'],
+    [`D-pad ${k('↑', '↓')} ${k('←', '→')}`, `that arm's forward/back, ${info.z_axes ? 'sideways' : 'pan'}`],
+    [`${k('SR')} / ${k('SL')}`, 'gripper up / down'],
+    [`${k('ZR')} / ${k('ZL')}`, 'toggle its gripper'],
+    [`${k('Stick click')}`, 'motion control on / off (orientation)'],
+    [`${k('Home')} / ${k('Capture')}`, 'home'],
+    [`${k('+')} / ${k('−')}`, 're-calibrate the gyro (lay it flat)'],
+    ['', 'With motion on, tilting and twisting the Joy-Con turns the gripper; motion off, it has no pitch/roll. L/R do nothing.'],
+    ['', `Right stick: drives the base (forward/back, turn) past a 0.65 dead zone, as a digital switch rather than proportional, so a drifting stick can't creep it. Left stick: unused.`],
   ].filter(Boolean);
   $('help-body').innerHTML = '<table>' + rows.map(r => r.length === 1 ? `<tr><th colspan="2">${r[0]}</th></tr>`
     : (r[0] ? `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>` : `<tr><td colspan="2" class="sub">${r[1]}</td></tr>`)).join('') + '</table>';
@@ -288,7 +293,8 @@ function renderJoycons(list) {
         <div class="jc-head"><b>Joy-Con ${j.side === 'left' ? 'L' : 'R'}</b> <span class="mono small" data-stick="${esc(j.id)}"></span></div>
         <div class="jc-sub small muted">
           <label class="toggle"><input type="checkbox" data-motion="${esc(j.id)}" ${j.motion ? 'checked' : ''}> motion (orientation)</label>
-          ${j.calibrating ? '<span class="warn">calibrating: lay it flat and still</span>' : `stick drives the ${j.side} arm · buttons drive the base`}
+          ${j.calibrating ? '<span class="warn">calibrating: lay it flat and still</span>'
+            : `buttons drive the ${j.side} arm${j.side === 'right' ? ' · stick drives the base' : ' · stick unused'}`}
           ${j.battery ? ` · battery ${esc(j.battery)}` : ''} · <button class="link" data-recal="${esc(j.id)}">recalibrate</button></div>
       </div>`).join('');
     el.querySelectorAll('button[data-recal]').forEach(b => { b.onclick = () => send({ type: 'recalibrate', id: b.dataset.recal }); });
@@ -298,7 +304,7 @@ function renderJoycons(list) {
     const stickEl = document.querySelector(`[data-stick="${CSS.escape(j.id)}"]`);
     if (!stickEl) continue;
     const [sx, sy] = j.stick;
-    const drift = Math.abs(sx) > 0.1 || Math.abs(sy) > 0.1;    // close to control.py's 0.15 dead zone
+    const drift = Math.abs(sx) > 0.3 || Math.abs(sy) > 0.3;    // a heads-up well under the right stick's 0.65 dead zone
     stickEl.className = `mono small ${drift ? 'warn' : 'muted'}`;
     stickEl.textContent = `stick ${sx.toFixed(2)}, ${sy.toFixed(2)}`;
   }

@@ -24,12 +24,15 @@ Gamepad (browser Gamepad API, standard layout); Start switches DRIVE <-> ARMS:
          left/right: left arm pitch and roll; Y/A and X/B: right arm pitch and roll; LT / RT: left / right
          gripper open-close; Back: both arms home
 
-Joy-Cons (left -> left arm, right -> right arm), both always active together: the stick always drives
-that side's arm, the buttons always drive the base, from either Joy-Con.
-  stick  up/down forward/back, left/right pan (Max: sideways)
-  R/L (shoulder) forward, stick click back; SL turn left, SR turn right -- drives the base
-  ZR/ZL gripper; Home/Capture home; Y (right) / D-pad left (left) motion control on/off (pitch, roll
-  and heading follow the Joy-Con's rotation instead); Plus/Minus re-calibrate the gyro (lay it flat)
+Joy-Cons (left -> left arm, right -> right arm), buttons only -- the stick doesn't drive the arm
+(drift would nudge it) and L/R do nothing:
+  D-pad (X/B, Y/A on the right)  up/down forward/back, left/right pan (Max: sideways)
+  SR/SL        gripper up / down
+  ZR/ZL        toggle that side's gripper
+  Stick click  motion control on/off (pitch, roll and heading follow the Joy-Con's rotation instead)
+  Home/Capture home; Plus/Minus re-calibrate the gyro (lay it flat)
+The right stick drives the base (forward/back, turn), as a big dead zone (0.65) digital switch rather
+than proportional, so a drifting stick can't creep it. The left stick does nothing.
 """
 import math
 import os
@@ -67,6 +70,7 @@ ANG_SPEED = 1.2      # rad/s for pan / pitch / roll
 GRIP_SPEED = 1.5     # gripper opening fraction per second
 HEAD_SPEED = 1.0     # rad/s
 DEAD = 0.15          # stick dead zone
+WHEEL_DEAD = 0.65    # right Joy-Con stick -> base: a digital switch, not proportional, to ignore drift
 HOME = dict(x=0.17, z=0.16, pitch=0.6, roll=0.0, pan=0.0, gripper=0.0)   # IK frame: x forward, z up
 
 
@@ -414,32 +418,36 @@ class Teleop:
                     active = any(abs(r.get(n, 0)) > 0 for n in ("x", "y", "z", "pitch", "roll")) or r["home"] or r["toggle_grip"]
                     arm_in[side].append((f"gamepad:{pid}", r, None, active))
 
-        # ---------------- Joy-Cons: the stick always drives that side's arm, the buttons always drive
-        # the base (either Joy-Con), at the same time -- no mode to switch.
+        # ---------------- Joy-Cons: buttons always drive that side's arm (no stick: a drifting stick
+        # must not nudge it); the right stick drives the base, as a big-dead-zone digital switch so
+        # drift can't creep it either. Stick click toggles motion control; L/R do nothing.
         for jc in (self.joycons.all() if self.joycons else []):
             snap = jc.snapshot()
             btn = snap["buttons"]
             prev = self.jc_prev.get(jc.id, {})
             edge = {n: on and not prev.get(n, False) for n, on in btn.items()}
             self.jc_prev[jc.id] = dict(btn)
-            if edge.get("left_y"):
+            if edge.get("stick"):
                 self.set_motion(jc.id, self.jc_motion.get(jc.id) is None)
             if edge.get("minus_plus"):
                 jc.start_calibration()
                 self.jc_motion[jc.id] = None
             if snap["calibrating"]:
                 continue
-            v += (1.0 if btn.get("shoulder") else 0.0) - (1.0 if btn.get("stick") else 0.0)
-            w += (1.0 if btn.get("sl") else 0.0) - (1.0 if btn.get("sr") else 0.0)
-            sx, sy = snap["stick"]
-            sx, sy = _dz(sx), _dz(sy)
+            if jc.side == "right":
+                sx, sy = snap["stick"]
+                v += 1.0 if sy > WHEEL_DEAD else -1.0 if sy < -WHEEL_DEAD else 0.0
+                w -= 1.0 if sx > WHEEL_DEAD else -1.0 if sx < -WHEEL_DEAD else 0.0
             ref = self.jc_motion.get(jc.id)
             orient = None
             if ref is not None:
                 rpy = snap["rpy"]
                 orient = (_wrap(rpy[0] - ref[0]), _wrap(rpy[1] - ref[1]), _wrap(rpy[2] - ref[2]))
-            r = {"x": sy, "y": -sx, "home": bool(btn.get("capture_home")), "toggle_grip": bool(edge.get("trigger"))}
-            arm_in[jc.side].insert(0, (f"joycon:{jc.id}", r, orient, True))     # the stick always drives this arm
+            r = {"x": (1.0 if btn.get("up_x") else 0.0) - (1.0 if btn.get("down_b") else 0.0),
+                 "y": (1.0 if btn.get("left_y") else 0.0) - (1.0 if btn.get("right_a") else 0.0),
+                 "z": (1.0 if btn.get("sr") else 0.0) - (1.0 if btn.get("sl") else 0.0),
+                 "home": bool(btn.get("capture_home")), "toggle_grip": bool(edge.get("trigger"))}
+            arm_in[jc.side].insert(0, (f"joycon:{jc.id}", r, orient, True))     # this Joy-Con always drives this arm
 
         # ---------------- outputs
         self.wheels = self.base.update(dt, v, vy, w)

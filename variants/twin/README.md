@@ -62,20 +62,19 @@ Any controller the browser maps to the standard layout works (Xbox, PlayStation,
 ### Joy-Cons
 
 - **Reading them:** they are read on this computer through the kernel's `hid-nintendo` driver (joy_station's reader). Pair them over Bluetooth, and add yourself to the `input` group (`sudo usermod -aG input $USER`, then log in again).
-- **Assignment:** the left Joy-Con's stick always drives the left arm and the right one's always drives the right arm. Both Joy-Cons' buttons always drive the base, at the same time as the sticks drive the arms — there is no mode to switch.
-- **Motion control:** switch it on and off with **Y** (right) / **D-pad ←** (left), or the checkbox in the page. It is **orientation only**: the gripper's roll, pitch and heading follow how the Joy-Con has turned *since motion was switched on*, so switching it on never makes the arm jump; with it off, the gripper has no pitch/roll input. Position stays on the stick.
+- **Assignment:** the left Joy-Con drives the left arm and the right one the right arm, buttons only — the stick doesn't move the arm, so a drifting stick can't nudge it. L/R do nothing.
+- **Driving:** the right Joy-Con's stick drives the base (forward/back, turn), but as a digital switch past a 0.65 dead zone rather than proportionally, so a drifting stick can't creep it either. The left stick is unused.
+- **Motion control:** switch it on and off by clicking the stick in, or the checkbox in the page. It is **orientation only**: the gripper's roll, pitch and heading follow how the Joy-Con has turned *since motion was switched on*, so switching it on never makes the arm jump; with it off, the gripper has no pitch/roll input.
   - On the Max's side-mounted arms, the gripper turns within the arm's plane: twist turns it, roll rolls it. Pitch follows where the arm's plane allows.
 
-| | Arm (stick) | Base (buttons, either Joy-Con) |
+| | Arm (either Joy-Con) | Base (right stick only) |
 |---|---|---|
-| Stick | ↑↓ forward/back, ←→ pan / sideways | |
-| R/L (shoulder) | | forward |
-| Stick click | | back |
-| SL | | turn left |
-| SR | | turn right |
-| ZR/ZL | gripper | |
+| D-pad (X/B, Y/A on the right) | ↑↓ forward/back, ←→ pan / sideways | |
+| SR / SL | gripper up / down | |
+| ZR / ZL | toggle the gripper | |
+| Stick click | motion control on/off | |
 | Home / Capture | home | |
-| Y (right) / D-pad ← (left) | motion control on/off | |
+| Stick | | ↑↓ forward/back, ←→ turn (0.65 dead zone, digital) |
 | Plus / Minus | re-calibrate the gyro (lay it flat) | |
 
 ## The real robot (`--real`)
