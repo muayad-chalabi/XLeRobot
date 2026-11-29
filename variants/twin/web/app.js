@@ -168,11 +168,10 @@ function buildHelp() {
     ['Gamepad <span class="muted small">(Start: DRIVE ⇄ ARMS)</span>'],
     ['', `DRIVE: left stick drive${info.holonomic ? ' + strafe' : ' + turn'} · right stick turn${info.head ? ', ↑↓ head tilt · D-pad ←→ head pan' : ''} · D-pad ↑↓ speed level${info.z_axes ? ' · LT/RT Z down/up (hold LB/RB: one arm)' : ''}`],
     ['', `ARMS: left / right stick = left / right arm (↑↓ forward/back, ←→ ${info.z_axes ? 'sideways' : 'pan'}; hold LB / RB: ↑↓ = up/down) · D-pad = left pitch, roll · Y/A, X/B = right pitch, roll · LT / RT gripper · Back home`],
-    ['Joy-Con <span class="muted small">(left → left arm, right → right arm)</span>'],
-    [`${k('A')} / ${k('D-pad →')}`, 'switch ARM ⇄ DRIVE'],
+    ['Joy-Con <span class="muted small">(left stick → left arm, right stick → right arm, always)</span>'],
     [`${k('Y')} / ${k('D-pad ←')}`, 'motion control on / off (orientation)'],
-    ['', `ARM: stick ↑↓ forward/back, ←→ ${info.z_axes ? 'sideways' : 'pan'} · R/L up, stick click down · X/B pitch · SR/SL roll · ZR/ZL gripper · Home/Capture home · +/− re-calibrate (lay it flat). With motion on, tilting and twisting the Joy-Con turns the gripper.`],
-    ['', `DRIVE: stick drive and turn${info.holonomic ? ' · SR/SL strafe' : ''}${info.z_axes ? ' · R/L Z up, stick click Z down' : ''} · X/B speed level`],
+    ['', `Stick ↑↓ forward/back, ←→ ${info.z_axes ? 'sideways' : 'pan'} · ZR/ZL gripper · Home/Capture home · +/− re-calibrate (lay it flat). With motion on, tilting and twisting the Joy-Con turns the gripper; motion off, it has no pitch/roll.`],
+    ['', `R/L (shoulder) drives the base forward, stick click back · SL turn left, SR turn right — either Joy-Con, at the same time as the stick drives its arm.`],
   ].filter(Boolean);
   $('help-body').innerHTML = '<table>' + rows.map(r => r.length === 1 ? `<tr><th colspan="2">${r[0]}</th></tr>`
     : (r[0] ? `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>` : `<tr><td colspan="2" class="sub">${r[1]}</td></tr>`)).join('') + '</table>';
@@ -274,7 +273,7 @@ function renderLevels(b) {
 
 let jcSig = '';
 function renderJoycons(list) {
-  const sig = JSON.stringify(list.map(j => [j.id, j.mode, j.motion, j.calibrating, j.battery]));
+  const sig = JSON.stringify(list.map(j => [j.id, j.motion, j.calibrating, j.battery]));
   if (sig === jcSig) return;
   jcSig = sig;
   const el = $('joycons');
@@ -286,17 +285,12 @@ function renderJoycons(list) {
   el.className = '';
   el.innerHTML = list.map(j => `
     <div class="jc">
-      <div class="jc-head"><b>Joy-Con ${j.side === 'left' ? 'L' : 'R'}</b>
-        <span class="seg">
-          <button data-id="${esc(j.id)}" data-mode="arm" class="${j.mode === 'arm' ? 'on' : ''}">Arm</button>
-          <button data-id="${esc(j.id)}" data-mode="drive" class="${j.mode === 'drive' ? 'on' : ''}">Drive</button>
-        </span></div>
+      <div class="jc-head"><b>Joy-Con ${j.side === 'left' ? 'L' : 'R'}</b></div>
       <div class="jc-sub small muted">
         <label class="toggle"><input type="checkbox" data-motion="${esc(j.id)}" ${j.motion ? 'checked' : ''}> motion (orientation)</label>
-        ${j.calibrating ? '<span class="warn">calibrating: lay it flat and still</span>' : `drives the ${j.mode === 'arm' ? j.side + ' arm' : 'base'}`}
+        ${j.calibrating ? '<span class="warn">calibrating: lay it flat and still</span>' : `stick drives the ${j.side} arm · buttons drive the base`}
         ${j.battery ? ` · battery ${esc(j.battery)}` : ''} · <button class="link" data-recal="${esc(j.id)}">recalibrate</button></div>
     </div>`).join('');
-  el.querySelectorAll('button[data-mode]').forEach(b => { b.onclick = () => send({ type: 'joycon_mode', id: b.dataset.id, mode: b.dataset.mode }); });
   el.querySelectorAll('button[data-recal]').forEach(b => { b.onclick = () => send({ type: 'recalibrate', id: b.dataset.recal }); });
   el.querySelectorAll('input[data-motion]').forEach(c => { c.onchange = () => send({ type: 'joycon_motion', id: c.dataset.motion, on: c.checked }); });
 }

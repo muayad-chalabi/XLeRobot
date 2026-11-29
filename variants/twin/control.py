@@ -24,13 +24,12 @@ Gamepad (browser Gamepad API, standard layout); Start switches DRIVE <-> ARMS:
          left/right: left arm pitch and roll; Y/A and X/B: right arm pitch and roll; LT / RT: left / right
          gripper open-close; Back: both arms home
 
-Joy-Cons (left -> left arm, right -> right arm). Each is in ARM or DRIVE mode; A (right) / D-pad right
-(left) switches. Y (right) / D-pad left (left) switches motion control on and off.
-  ARM    stick up/down forward/back, left/right pan (Max: sideways); R/L up, stick click down;
-         X/B (D-pad up/down) pitch, SR/SL roll (motion off); ZR/ZL gripper; Home/Capture home;
-         Plus/Minus re-calibrate the gyro (lay it flat)
-  DRIVE  stick = drive (up/down) and turn (left/right); SR/SL strafe (holonomic); R/L Z up, stick
-         click Z down (its own arm's Z on the Max); X/B (D-pad up/down) speed level; the arm holds
+Joy-Cons (left -> left arm, right -> right arm), both always active together: the stick always drives
+that side's arm, the buttons always drive the base, from either Joy-Con.
+  stick  up/down forward/back, left/right pan (Max: sideways)
+  R/L (shoulder) forward, stick click back; SL turn left, SR turn right -- drives the base
+  ZR/ZL gripper; Home/Capture home; Y (right) / D-pad left (left) motion control on/off (pitch, roll
+  and heading follow the Joy-Con's rotation instead); Plus/Minus re-calibrate the gyro (lay it flat)
 """
 import math
 import os
@@ -305,8 +304,7 @@ class Teleop:
         self.head_range = {"head_pan": hc["pan_range"], "head_tilt": hc["tilt_range"]} if hc else {}
         self.head = {n: 0.0 for n in self.head_range}
         self.joycons = joycons            # joy_station JoyConManager or None
-        self.jc_mode = {}                 # Joy-Con id -> "arm" | "drive"
-        self.jc_motion = {}               # Joy-Con id -> rpy when its motion control was switched on, or None
+        self.jc_motion = {}                # Joy-Con id -> rpy when its motion control was switched on, or None
         self.jc_prev = {}
         self.pads = {}                    # gamepad id -> latest state from the browser
         self.pad_mode = {}                # gamepad id -> "drive" | "arms"
@@ -324,10 +322,6 @@ class Teleop:
         self.wheels = self.base.wheels()
 
     # ------------------------------------------------------------ modes
-    def set_mode(self, jc_id, mode):
-        if mode in ("arm", "drive"):
-            self.jc_mode[jc_id] = mode
-
     def set_motion(self, jc_id, on):
         jc = self.joycons.get(jc_id) if self.joycons else None
         if jc is not None:
@@ -420,16 +414,14 @@ class Teleop:
                     active = any(abs(r.get(n, 0)) > 0 for n in ("x", "y", "z", "pitch", "roll")) or r["home"] or r["toggle_grip"]
                     arm_in[side].append((f"gamepad:{pid}", r, None, active))
 
-        # ---------------- Joy-Cons
+        # ---------------- Joy-Cons: the stick always drives that side's arm, the buttons always drive
+        # the base (either Joy-Con), at the same time -- no mode to switch.
         for jc in (self.joycons.all() if self.joycons else []):
             snap = jc.snapshot()
-            mode = self.jc_mode.setdefault(jc.id, "arm")
             btn = snap["buttons"]
             prev = self.jc_prev.get(jc.id, {})
             edge = {n: on and not prev.get(n, False) for n, on in btn.items()}
             self.jc_prev[jc.id] = dict(btn)
-            if edge.get("right_a"):
-                mode = self.jc_mode[jc.id] = "drive" if mode == "arm" else "arm"
             if edge.get("left_y"):
                 self.set_motion(jc.id, self.jc_motion.get(jc.id) is None)
             if edge.get("minus_plus"):
@@ -437,30 +429,17 @@ class Teleop:
                 self.jc_motion[jc.id] = None
             if snap["calibrating"]:
                 continue
+            v += (1.0 if btn.get("shoulder") else 0.0) - (1.0 if btn.get("stick") else 0.0)
+            w += (1.0 if btn.get("sl") else 0.0) - (1.0 if btn.get("sr") else 0.0)
             sx, sy = snap["stick"]
             sx, sy = _dz(sx), _dz(sy)
-            if mode == "drive":
-                v += sy
-                w -= sx
-                if self.base.holonomic:
-                    vy += (1.0 if btn.get("sl") else 0.0) - (1.0 if btn.get("sr") else 0.0)
-                z_side(jc.side, (1.0 if btn.get("shoulder") else 0.0) - (1.0 if btn.get("stick") else 0.0))
-                if edge.get("up_x"):
-                    self.base.shift(+1)
-                if edge.get("down_b"):
-                    self.base.shift(-1)
-                continue
             ref = self.jc_motion.get(jc.id)
             orient = None
             if ref is not None:
                 rpy = snap["rpy"]
                 orient = (_wrap(rpy[0] - ref[0]), _wrap(rpy[1] - ref[1]), _wrap(rpy[2] - ref[2]))
-            r = {"x": sy, "y": -sx,
-                 "z": (1.0 if btn.get("shoulder") else 0.0) - (1.0 if btn.get("stick") else 0.0),
-                 "pitch": (1.0 if btn.get("up_x") else 0.0) - (1.0 if btn.get("down_b") else 0.0),
-                 "roll": (1.0 if btn.get("sr") else 0.0) - (1.0 if btn.get("sl") else 0.0),
-                 "home": bool(btn.get("capture_home")), "toggle_grip": bool(edge.get("trigger"))}
-            arm_in[jc.side].insert(0, (f"joycon:{jc.id}", r, orient, True))     # a Joy-Con in ARM mode always drives
+            r = {"x": sy, "y": -sx, "home": bool(btn.get("capture_home")), "toggle_grip": bool(edge.get("trigger"))}
+            arm_in[jc.side].insert(0, (f"joycon:{jc.id}", r, orient, True))     # the stick always drives this arm
 
         # ---------------- outputs
         self.wheels = self.base.update(dt, v, vy, w)
@@ -489,7 +468,7 @@ class Teleop:
         for jc in (self.joycons.all() if self.joycons else []):
             s = jc.snapshot()
             out.append({"id": jc.id, "side": jc.side, "calibrating": s["calibrating"], "battery": s["battery"],
-                        "mode": self.jc_mode.get(jc.id, "arm"), "motion": self.jc_motion.get(jc.id) is not None,
+                        "motion": self.jc_motion.get(jc.id) is not None,
                         "rpy": [round(a, 3) for a in s["rpy"]], "imu_rate": s["imu_rate"],
                         "buttons": [b for b, on in s["buttons"].items() if on]})
         return out

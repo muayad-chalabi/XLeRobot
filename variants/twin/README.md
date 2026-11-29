@@ -27,7 +27,7 @@ Then open <http://localhost:8900>.
 
 ## Controls
 
-All three inputs feed the same per-arm rates: forward / back, up / down, pan (Max: sideways), gripper pitch, roll and opening. Switching between inputs starts from the arm's current pose. The help panel in the page shows the keys for the variant you are running.
+All three inputs feed the same per-arm rates: forward / back, up / down, pan (Max: sideways), gripper pitch, roll and opening — except the Joy-Con stick, which only gives forward / back and pan; its gripper pitch and roll come from motion control instead, and it has no up / down. Switching between inputs starts from the arm's current pose. The help panel in the page shows the keys for the variant you are running.
 
 ### Keyboard
 
@@ -62,19 +62,20 @@ Any controller the browser maps to the standard layout works (Xbox, PlayStation,
 ### Joy-Cons
 
 - **Reading them:** they are read on this computer through the kernel's `hid-nintendo` driver (joy_station's reader). Pair them over Bluetooth, and add yourself to the `input` group (`sudo usermod -aG input $USER`, then log in again).
-- **Assignment:** the left Joy-Con drives the left arm and the right one the right arm.
-- **Modes:** each Joy-Con is in ARM or DRIVE mode. **A** (right) / **D-pad →** (left) switches.
-- **Motion control:** switch it on and off with **Y** (right) / **D-pad ←** (left), or the checkbox in the page. It is **orientation only**: the gripper's roll, pitch and heading follow how the Joy-Con has turned *since motion was switched on*, so switching it on never makes the arm jump. Position stays on the stick and buttons.
+- **Assignment:** the left Joy-Con's stick always drives the left arm and the right one's always drives the right arm. Both Joy-Cons' buttons always drive the base, at the same time as the sticks drive the arms — there is no mode to switch.
+- **Motion control:** switch it on and off with **Y** (right) / **D-pad ←** (left), or the checkbox in the page. It is **orientation only**: the gripper's roll, pitch and heading follow how the Joy-Con has turned *since motion was switched on*, so switching it on never makes the arm jump; with it off, the gripper has no pitch/roll input. Position stays on the stick.
   - On the Max's side-mounted arms, the gripper turns within the arm's plane: twist turns it, roll rolls it. Pitch follows where the arm's plane allows.
 
-| | ARM | DRIVE |
+| | Arm (stick) | Base (buttons, either Joy-Con) |
 |---|---|---|
-| Stick | ↑↓ forward/back, ←→ pan / sideways | drive and turn |
-| R/L, stick click | up, down | Z up / down (its own arm on the Max) |
-| X/B (D-pad ↑↓) | pitch (motion off) | speed level |
-| SR/SL | roll (motion off) | strafe (holonomic) |
+| Stick | ↑↓ forward/back, ←→ pan / sideways | |
+| R/L (shoulder) | | forward |
+| Stick click | | back |
+| SL | | turn left |
+| SR | | turn right |
 | ZR/ZL | gripper | |
 | Home / Capture | home | |
+| Y (right) / D-pad ← (left) | motion control on/off | |
 | Plus / Minus | re-calibrate the gyro (lay it flat) | |
 
 ## The real robot (`--real`)

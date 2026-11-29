@@ -8,8 +8,8 @@
   - the drive modules, trays, racks and carriages don't intersect (meshes as placed in the model)
   - keyboard: drive, turn, strafe (holonomic only), arms reach / pan / home, head (default), Z (max)
   - a scripted gamepad: DRIVE drives, Start switches to ARMS, the sticks move the arms, LT the gripper
-  - a scripted Joy-Con: it takes its arm; motion off: tilting does nothing; motion on: tilting turns the
-    gripper, switching on does not jump; DRIVE mode drives and holds the arm
+  - a scripted Joy-Con: its stick always takes its arm; motion off: tilting does nothing; motion on:
+    tilting turns the gripper, switching on does not jump; its buttons drive the base at the same time
   - the standalone MJCF in variants/twin/build loads
 """
 import math
@@ -353,17 +353,27 @@ def main(variant):
     tw.advance(0.6)
     check(tw.teleop.jc_motion.get(right.id) is None and np.abs(arm_q(tw, "right") - q2).max() < 1e-3,
           "Y again switches it off: the gripper stays put")
-    right.buttons["right_a"] = True
-    tw.advance(0.1)
-    right.buttons["right_a"] = False
-    q_before = dict(arm.q)
     x0 = d.qpos[:2].copy()
-    right.stick = [0.0, 1.0]
+    right.buttons["shoulder"] = True
     tw.advance(2.0)
+    right.buttons["shoulder"] = False
+    check(np.linalg.norm(d.qpos[:2] - x0) > 0.1, f"R (shoulder) drives the base forward ({np.linalg.norm(d.qpos[:2] - x0):.2f} m)")
+    tw.advance(1.0)
+    yw = yaw(d)
+    right.buttons["sl"] = True
+    tw.advance(2.0)
+    right.buttons["sl"] = False
+    d_yaw = (yaw(d) - yw + math.pi) % (2 * math.pi) - math.pi      # unwrap: may have crossed +-180 by now
+    check(d_yaw > 0.3, f"SL turns the base left ({math.degrees(d_yaw):.0f}°)")
+    tw.advance(1.0)
+    q_before = dict(arm.q)
+    right.stick = [0.0, 1.0]
+    right.buttons["shoulder"] = True
+    tw.advance(1.0)
     right.stick = [0.0, 0.0]
-    check(tw.teleop.jc_mode[right.id] == "drive", "A switches it to DRIVE")
-    check(np.linalg.norm(d.qpos[:2] - x0) > 0.1, f"the stick drives the base ({np.linalg.norm(d.qpos[:2] - x0):.2f} m)")
-    check(max(abs(arm.q[k] - q_before[k]) for k in q_before) < 1e-9, "the arm holds still in DRIVE")
+    right.buttons["shoulder"] = False
+    check(max(abs(arm.q[k] - q_before[k]) for k in q_before) > 1e-3,
+          "the stick keeps driving the arm while a button drives the base")
     manager.jcs.clear()
     tw.advance(0.2)
     check(arm.owner is None, "when the Joy-Con goes, the arm holds and the keyboard can take over")

@@ -244,8 +244,6 @@ class Twin:
         elif kind == "gamepad_mode":
             with self.tlock:
                 self.teleop.set_pad_mode(msg["id"], msg["mode"])
-        elif kind == "joycon_mode":
-            self.teleop.set_mode(msg["id"], msg["mode"])
         elif kind == "joycon_motion":
             with self.tlock:
                 self.teleop.set_motion(msg["id"], bool(msg["on"]))
