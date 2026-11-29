@@ -168,15 +168,18 @@ function buildHelp() {
     ['Gamepad <span class="muted small">(Start: DRIVE ⇄ ARMS)</span>'],
     ['', `DRIVE: left stick drive${info.holonomic ? ' + strafe' : ' + turn'} · right stick turn${info.head ? ', ↑↓ head tilt · D-pad ←→ head pan' : ''} · D-pad ↑↓ speed level${info.z_axes ? ' · LT/RT Z down/up (hold LB/RB: one arm)' : ''}`],
     ['', `ARMS: left / right stick = left / right arm (↑↓ forward/back, ←→ ${info.z_axes ? 'sideways' : 'pan'}; hold LB / RB: ↑↓ = up/down) · D-pad = left pitch, roll · Y/A, X/B = right pitch, roll · LT / RT gripper · Back home`],
-    ['Joy-Con <span class="muted small">(left → left arm, right → right arm; buttons only, not the stick)</span>'],
-    [`D-pad ${k('↑', '↓')} ${k('←', '→')}`, `that arm's forward/back, ${info.z_axes ? 'sideways' : 'pan'}`],
-    [`${k('SR')} / ${k('SL')}`, 'gripper up / down'],
-    [`${k('ZR')} / ${k('ZL')}`, 'toggle its gripper'],
-    [`${k('Stick click')}`, 'motion control on / off (orientation)'],
-    [`${k('Home')} / ${k('Capture')}`, 'home'],
+    ['Joy-Con <span class="muted small">(buttons only, the stick does nothing at all)</span>'],
+    [`${k('L')} / ${k('R')}`, 'switch that Joy-Con between its arm and the base'],
+    [`${k('Stick click')}`, 'motion control on / off (orientation; arm mode only)'],
     [`${k('+')} / ${k('−')}`, 're-calibrate the gyro (lay it flat)'],
-    ['', 'With motion on, tilting and twisting the Joy-Con turns the gripper; motion off, it has no pitch/roll. L/R do nothing.'],
-    ['', `Right stick: drives the base (forward/back, turn) past a 0.65 dead zone, as a digital switch rather than proportional, so a drifting stick can't creep it. Left stick: unused.`],
+    ['Arm mode <span class="muted small">(default; left → left arm, right → right arm)</span>'],
+    [`D-pad ${k('↑', '↓')} ${k('←', '→')}`, `forward/back, ${info.z_axes ? 'sideways' : 'pan'}`],
+    [`${k('SL')} / ${k('SR')}`, 'up / down'],
+    [`${k('ZR')} / ${k('ZL')}`, 'toggle its gripper'],
+    [`${k('Home')} / ${k('Capture')}`, 'home'],
+    ['', 'With motion on, tilting and twisting the Joy-Con turns the gripper; motion off, it has no pitch/roll.'],
+    ['Wheel mode <span class="muted small">(either, or both, Joy-Cons)</span>'],
+    [`D-pad ${k('↑', '↓')} ${k('←', '→')}`, 'drives the base: forward/back, turn'],
   ].filter(Boolean);
   $('help-body').innerHTML = '<table>' + rows.map(r => r.length === 1 ? `<tr><th colspan="2">${r[0]}</th></tr>`
     : (r[0] ? `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>` : `<tr><td colspan="2" class="sub">${r[1]}</td></tr>`)).join('') + '</table>';
@@ -278,36 +281,27 @@ function renderLevels(b) {
 
 let jcSig = '';
 function renderJoycons(list) {
-  const sig = JSON.stringify(list.map(j => [j.id, j.motion, j.calibrating, j.battery]));
-  if (sig !== jcSig) {
-    jcSig = sig;
-    const el = $('joycons');
-    if (!list.length) {
-      el.className = 'small muted';
-      el.textContent = 'No Joy-Con. Pair them over Bluetooth; they are picked up automatically.';
-      return;
-    }
-    el.className = '';
-    el.innerHTML = list.map(j => `
-      <div class="jc">
-        <div class="jc-head"><b>Joy-Con ${j.side === 'left' ? 'L' : 'R'}</b> <span class="mono small" data-stick="${esc(j.id)}"></span></div>
-        <div class="jc-sub small muted">
-          <label class="toggle"><input type="checkbox" data-motion="${esc(j.id)}" ${j.motion ? 'checked' : ''}> motion (orientation)</label>
-          ${j.calibrating ? '<span class="warn">calibrating: lay it flat and still</span>'
-            : `buttons drive the ${j.side} arm${j.side === 'right' ? ' · stick drives the base' : ' · stick unused'}`}
-          ${j.battery ? ` · battery ${esc(j.battery)}` : ''} · <button class="link" data-recal="${esc(j.id)}">recalibrate</button></div>
-      </div>`).join('');
-    el.querySelectorAll('button[data-recal]').forEach(b => { b.onclick = () => send({ type: 'recalibrate', id: b.dataset.recal }); });
-    el.querySelectorAll('input[data-motion]').forEach(c => { c.onchange = () => send({ type: 'joycon_motion', id: c.dataset.motion, on: c.checked }); });
+  const sig = JSON.stringify(list.map(j => [j.id, j.mode, j.motion, j.calibrating, j.battery]));
+  if (sig === jcSig) return;
+  jcSig = sig;
+  const el = $('joycons');
+  if (!list.length) {
+    el.className = 'small muted';
+    el.textContent = 'No Joy-Con. Pair them over Bluetooth; they are picked up automatically.';
+    return;
   }
-  for (const j of list) {        // live, independent of the signature above: the stick moves every tick
-    const stickEl = document.querySelector(`[data-stick="${CSS.escape(j.id)}"]`);
-    if (!stickEl) continue;
-    const [sx, sy] = j.stick;
-    const drift = Math.abs(sx) > 0.3 || Math.abs(sy) > 0.3;    // a heads-up well under the right stick's 0.65 dead zone
-    stickEl.className = `mono small ${drift ? 'warn' : 'muted'}`;
-    stickEl.textContent = `stick ${sx.toFixed(2)}, ${sy.toFixed(2)}`;
-  }
+  el.className = '';
+  el.innerHTML = list.map(j => `
+    <div class="jc">
+      <div class="jc-head"><b>Joy-Con ${j.side === 'left' ? 'L' : 'R'}</b> <span class="tag">${j.mode === 'arm' ? 'arm' : 'wheel'}</span></div>
+      <div class="jc-sub small muted">
+        <label class="toggle"><input type="checkbox" data-motion="${esc(j.id)}" ${j.motion ? 'checked' : ''}> motion (orientation)</label>
+        ${j.calibrating ? '<span class="warn">calibrating: lay it flat and still</span>'
+          : j.mode === 'arm' ? `D-pad/SR/SL/ZR·ZL drive the ${j.side} arm` : 'D-pad drives the base'}
+        ${j.battery ? ` · battery ${esc(j.battery)}` : ''} · L/R switches · <button class="link" data-recal="${esc(j.id)}">recalibrate</button></div>
+    </div>`).join('');
+  el.querySelectorAll('button[data-recal]').forEach(b => { b.onclick = () => send({ type: 'recalibrate', id: b.dataset.recal }); });
+  el.querySelectorAll('input[data-motion]').forEach(c => { c.onchange = () => send({ type: 'joycon_motion', id: c.dataset.motion, on: c.checked }); });
 }
 
 let padSig = '';

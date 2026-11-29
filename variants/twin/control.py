@@ -24,15 +24,14 @@ Gamepad (browser Gamepad API, standard layout); Start switches DRIVE <-> ARMS:
          left/right: left arm pitch and roll; Y/A and X/B: right arm pitch and roll; LT / RT: left / right
          gripper open-close; Back: both arms home
 
-Joy-Cons (left -> left arm, right -> right arm), buttons only -- the stick doesn't drive the arm
-(drift would nudge it) and L/R do nothing:
-  D-pad (X/B, Y/A on the right)  up/down forward/back, left/right pan (Max: sideways)
-  SR/SL        gripper up / down
-  ZR/ZL        toggle that side's gripper
-  Stick click  motion control on/off (pitch, roll and heading follow the Joy-Con's rotation instead)
-  Home/Capture home; Plus/Minus re-calibrate the gyro (lay it flat)
-The right stick drives the base (forward/back, turn), as a big dead zone (0.65) digital switch rather
-than proportional, so a drifting stick can't creep it. The left stick does nothing.
+Joy-Cons (left -> left arm, right -> right arm): buttons only, the stick does nothing at all (too
+drifty to trust). L/R switches that Joy-Con between its arm and the base (independently; either, or
+both, can drive the base):
+  ARM    D-pad (X/B, Y/A on the right): forward/back, pan (Max: sideways); SL up, SR down; ZR/ZL
+         toggles the gripper; Home/Capture home
+  WHEEL  D-pad: forward/back, turn
+  Stick click always toggles motion control (pitch, roll and heading follow the Joy-Con's rotation
+  instead, ARM mode only); Plus/Minus re-calibrate the gyro (lay it flat)
 """
 import math
 import os
@@ -69,8 +68,7 @@ ARM_SPEED = 0.10     # m/s, as joy_station
 ANG_SPEED = 1.2      # rad/s for pan / pitch / roll
 GRIP_SPEED = 1.5     # gripper opening fraction per second
 HEAD_SPEED = 1.0     # rad/s
-DEAD = 0.15          # stick dead zone
-WHEEL_DEAD = 0.65    # right Joy-Con stick -> base: a digital switch, not proportional, to ignore drift
+DEAD = 0.15          # stick dead zone (gamepad only -- the Joy-Con stick isn't used at all)
 HOME = dict(x=0.17, z=0.16, pitch=0.6, roll=0.0, pan=0.0, gripper=0.0)   # IK frame: x forward, z up
 
 
@@ -308,6 +306,7 @@ class Teleop:
         self.head_range = {"head_pan": hc["pan_range"], "head_tilt": hc["tilt_range"]} if hc else {}
         self.head = {n: 0.0 for n in self.head_range}
         self.joycons = joycons            # joy_station JoyConManager or None
+        self.jc_mode = {}                  # Joy-Con id -> "arm" | "wheel"
         self.jc_motion = {}                # Joy-Con id -> rpy when its motion control was switched on, or None
         self.jc_prev = {}
         self.pads = {}                    # gamepad id -> latest state from the browser
@@ -418,15 +417,18 @@ class Teleop:
                     active = any(abs(r.get(n, 0)) > 0 for n in ("x", "y", "z", "pitch", "roll")) or r["home"] or r["toggle_grip"]
                     arm_in[side].append((f"gamepad:{pid}", r, None, active))
 
-        # ---------------- Joy-Cons: buttons always drive that side's arm (no stick: a drifting stick
-        # must not nudge it); the right stick drives the base, as a big-dead-zone digital switch so
-        # drift can't creep it either. Stick click toggles motion control; L/R do nothing.
+        # ---------------- Joy-Cons: the stick does nothing at all (too drifty to trust); buttons only.
+        # L/R switches that Joy-Con between driving its arm and driving the base; stick click always
+        # toggles motion control, in either mode.
         for jc in (self.joycons.all() if self.joycons else []):
             snap = jc.snapshot()
             btn = snap["buttons"]
             prev = self.jc_prev.get(jc.id, {})
             edge = {n: on and not prev.get(n, False) for n, on in btn.items()}
             self.jc_prev[jc.id] = dict(btn)
+            mode = self.jc_mode.setdefault(jc.id, "arm")
+            if edge.get("shoulder"):
+                mode = self.jc_mode[jc.id] = "wheel" if mode == "arm" else "arm"
             if edge.get("stick"):
                 self.set_motion(jc.id, self.jc_motion.get(jc.id) is None)
             if edge.get("minus_plus"):
@@ -434,10 +436,10 @@ class Teleop:
                 self.jc_motion[jc.id] = None
             if snap["calibrating"]:
                 continue
-            if jc.side == "right":
-                sx, sy = snap["stick"]
-                v += 1.0 if sy > WHEEL_DEAD else -1.0 if sy < -WHEEL_DEAD else 0.0
-                w -= 1.0 if sx > WHEEL_DEAD else -1.0 if sx < -WHEEL_DEAD else 0.0
+            if mode == "wheel":
+                v += (1.0 if btn.get("up_x") else 0.0) - (1.0 if btn.get("down_b") else 0.0)
+                w += (1.0 if btn.get("left_y") else 0.0) - (1.0 if btn.get("right_a") else 0.0)
+                continue
             ref = self.jc_motion.get(jc.id)
             orient = None
             if ref is not None:
@@ -445,9 +447,9 @@ class Teleop:
                 orient = (_wrap(rpy[0] - ref[0]), _wrap(rpy[1] - ref[1]), _wrap(rpy[2] - ref[2]))
             r = {"x": (1.0 if btn.get("up_x") else 0.0) - (1.0 if btn.get("down_b") else 0.0),
                  "y": (1.0 if btn.get("left_y") else 0.0) - (1.0 if btn.get("right_a") else 0.0),
-                 "z": (1.0 if btn.get("sr") else 0.0) - (1.0 if btn.get("sl") else 0.0),
+                 "z": (1.0 if btn.get("sl") else 0.0) - (1.0 if btn.get("sr") else 0.0),   # SL up, SR down
                  "home": bool(btn.get("capture_home")), "toggle_grip": bool(edge.get("trigger"))}
-            arm_in[jc.side].insert(0, (f"joycon:{jc.id}", r, orient, True))     # this Joy-Con always drives this arm
+            arm_in[jc.side].insert(0, (f"joycon:{jc.id}", r, orient, True))     # in ARM mode, always drives it
 
         # ---------------- outputs
         self.wheels = self.base.update(dt, v, vy, w)
@@ -476,9 +478,8 @@ class Teleop:
         for jc in (self.joycons.all() if self.joycons else []):
             s = jc.snapshot()
             out.append({"id": jc.id, "side": jc.side, "calibrating": s["calibrating"], "battery": s["battery"],
-                        "motion": self.jc_motion.get(jc.id) is not None,
+                        "mode": self.jc_mode.get(jc.id, "arm"), "motion": self.jc_motion.get(jc.id) is not None,
                         "rpy": [round(a, 3) for a in s["rpy"]], "imu_rate": s["imu_rate"],
-                        "stick": [round(x, 3) for x in s["stick"]],
                         "buttons": [b for b, on in s["buttons"].items() if on]})
         return out
 

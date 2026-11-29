@@ -8,9 +8,9 @@
   - the drive modules, trays, racks and carriages don't intersect (meshes as placed in the model)
   - keyboard: drive, turn, strafe (holonomic only), arms reach / pan / home, head (default), Z (max)
   - a scripted gamepad: DRIVE drives, Start switches to ARMS, the sticks move the arms, LT the gripper
-  - a scripted Joy-Con: its buttons take its arm and the stick doesn't move it; motion off: tilting
-    does nothing; motion on: tilting turns the gripper, switching on does not jump; the right stick
-    drives the base past a 0.65 dead zone and doesn't move the arm
+  - a scripted Joy-Con: its buttons take its arm and the stick doesn't move anything; motion off:
+    tilting does nothing; motion on: tilting turns the gripper, switching on does not jump; L/R
+    switches it to drive the base instead, by button, and back
   - the standalone MJCF in variants/twin/build loads
 """
 import math
@@ -318,21 +318,21 @@ def main(variant):
     tw.advance(0.3)
     arm = tw.teleop.arms["right"]
     check(arm.owner == f"joycon:{right.id}", "the right Joy-Con takes the right arm")
-    right.stick = [-0.9, 0.9]                        # a drifting stick must not move the arm at all
+    right.stick = [-0.9, 0.9]                        # the stick is abandoned: too drifty to trust at all
     g0 = grip(tw, "right")
     tw.advance(0.5)
     check(np.linalg.norm(grip(tw, "right") - g0) < 1e-4, "the stick doesn't move the arm")
     right.buttons["up_x"] = True                     # D-pad: forward
-    tw.advance(1.0)
+    tw.advance(0.6)
     right.buttons["up_x"] = False
     tw.advance(0.3)
     check(grip(tw, "right")[0] - g0[0] > 0.04, f"D-pad up moves the gripper forward ({(grip(tw, 'right')[0] - g0[0]) * 1000:.0f} mm)")
     g1 = grip(tw, "right")
-    right.buttons["sr"] = True                       # SR/SL: up/down
+    right.buttons["sl"] = True                       # SL up, SR down
     tw.advance(0.6)
-    right.buttons["sr"] = False
+    right.buttons["sl"] = False
     tw.advance(0.3)
-    check(grip(tw, "right")[2] - g1[2] > 0.04, f"SR moves the gripper up ({(grip(tw, 'right')[2] - g1[2]) * 1000:.0f} mm)")
+    check(grip(tw, "right")[2] - g1[2] > 0.04, f"SL moves the gripper up ({(grip(tw, 'right')[2] - g1[2]) * 1000:.0f} mm)")
     g2 = grip(tw, "right")
     right.buttons["left_y"] = True                   # D-pad: pan
     tw.advance(0.6)
@@ -344,9 +344,13 @@ def main(variant):
     tw.advance(0.6)                                  # off its own plane, this arm can't also turn much
     right.buttons["right_a"] = False
     tw.advance(0.3)
-    right.buttons["sl"] = True
+    right.buttons["sr"] = True
     tw.advance(0.6)
-    right.buttons["sl"] = False
+    right.buttons["sr"] = False
+    tw.advance(0.3)
+    right.buttons["up_x"] = True                     # a bit further out: room enough to also rotate
+    tw.advance(0.4)
+    right.buttons["up_x"] = False
     tw.advance(0.3)
     q0 = arm_q(tw, "right")
     # upright arms: tilt; the Max's arm lies on its side, so its gripper turns in the arm's plane: twist
@@ -379,24 +383,31 @@ def main(variant):
     check(tw.teleop.jc_motion.get(right.id) is None and np.abs(arm_q(tw, "right") - q2).max() < 1e-3,
           "clicking the stick again switches it off: the gripper stays put")
 
-    print("Joy-Con: right stick drives the base (digital, 0.65 dead zone)")
+    print("Joy-Con: L/R switches it to drive the base, by button")
     q_before = dict(arm.q)
+    right.buttons["shoulder"] = True                 # R: arm -> wheel
+    tw.advance(0.1)
+    right.buttons["shoulder"] = False
+    tw.advance(0.2)
+    check(tw.teleop.jc_mode[right.id] == "wheel", "R switches it to wheel mode")
     x0 = d.qpos[:2].copy()
-    right.stick = [0.0, 0.5]                         # under the dead zone: no motion
-    tw.advance(1.0)
-    check(np.linalg.norm(d.qpos[:2] - x0) < 0.02, f"under the dead zone, the stick doesn't drive ({np.linalg.norm(d.qpos[:2] - x0):.3f} m)")
-    right.stick = [0.0, 0.9]
+    right.buttons["up_x"] = True                     # D-pad forward, in wheel mode
     tw.advance(2.0)
-    right.stick = [0.0, 0.0]
-    check(np.linalg.norm(d.qpos[:2] - x0) > 0.1, f"past it, the stick drives the base forward ({np.linalg.norm(d.qpos[:2] - x0):.2f} m)")
+    right.buttons["up_x"] = False
+    check(np.linalg.norm(d.qpos[:2] - x0) > 0.1, f"D-pad up now drives the base forward ({np.linalg.norm(d.qpos[:2] - x0):.2f} m)")
     check(max(abs(arm.q[k] - q_before[k]) for k in q_before) < 1e-9, "driving the base doesn't move the arm")
     tw.advance(1.0)
     yw = yaw(d)
-    right.stick = [-0.9, 0.0]
+    right.buttons["left_y"] = True                   # D-pad turn, in wheel mode
     tw.advance(2.0)
-    right.stick = [0.0, 0.0]
+    right.buttons["left_y"] = False
     d_yaw = (yaw(d) - yw + math.pi) % (2 * math.pi) - math.pi      # unwrap: may have crossed +-180 by now
-    check(d_yaw > 0.3, f"tilted left, the stick turns the base left ({math.degrees(d_yaw):.0f}°)")
+    check(d_yaw > 0.3, f"D-pad left turns the base left ({math.degrees(d_yaw):.0f}°)")
+    right.buttons["shoulder"] = True                 # R again: wheel -> arm
+    tw.advance(0.1)
+    right.buttons["shoulder"] = False
+    tw.advance(0.2)
+    check(tw.teleop.jc_mode[right.id] == "arm" and arm.owner == f"joycon:{right.id}", "R switches it back to the arm")
     manager.jcs.clear()
     tw.advance(0.2)
     check(arm.owner is None, "when the Joy-Con goes, the arm holds and the keyboard can take over")
