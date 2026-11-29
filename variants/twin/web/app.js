@@ -274,25 +274,34 @@ function renderLevels(b) {
 let jcSig = '';
 function renderJoycons(list) {
   const sig = JSON.stringify(list.map(j => [j.id, j.motion, j.calibrating, j.battery]));
-  if (sig === jcSig) return;
-  jcSig = sig;
-  const el = $('joycons');
-  if (!list.length) {
-    el.className = 'small muted';
-    el.textContent = 'No Joy-Con. Pair them over Bluetooth; they are picked up automatically.';
-    return;
+  if (sig !== jcSig) {
+    jcSig = sig;
+    const el = $('joycons');
+    if (!list.length) {
+      el.className = 'small muted';
+      el.textContent = 'No Joy-Con. Pair them over Bluetooth; they are picked up automatically.';
+      return;
+    }
+    el.className = '';
+    el.innerHTML = list.map(j => `
+      <div class="jc">
+        <div class="jc-head"><b>Joy-Con ${j.side === 'left' ? 'L' : 'R'}</b> <span class="mono small" data-stick="${esc(j.id)}"></span></div>
+        <div class="jc-sub small muted">
+          <label class="toggle"><input type="checkbox" data-motion="${esc(j.id)}" ${j.motion ? 'checked' : ''}> motion (orientation)</label>
+          ${j.calibrating ? '<span class="warn">calibrating: lay it flat and still</span>' : `stick drives the ${j.side} arm · buttons drive the base`}
+          ${j.battery ? ` · battery ${esc(j.battery)}` : ''} · <button class="link" data-recal="${esc(j.id)}">recalibrate</button></div>
+      </div>`).join('');
+    el.querySelectorAll('button[data-recal]').forEach(b => { b.onclick = () => send({ type: 'recalibrate', id: b.dataset.recal }); });
+    el.querySelectorAll('input[data-motion]').forEach(c => { c.onchange = () => send({ type: 'joycon_motion', id: c.dataset.motion, on: c.checked }); });
   }
-  el.className = '';
-  el.innerHTML = list.map(j => `
-    <div class="jc">
-      <div class="jc-head"><b>Joy-Con ${j.side === 'left' ? 'L' : 'R'}</b></div>
-      <div class="jc-sub small muted">
-        <label class="toggle"><input type="checkbox" data-motion="${esc(j.id)}" ${j.motion ? 'checked' : ''}> motion (orientation)</label>
-        ${j.calibrating ? '<span class="warn">calibrating: lay it flat and still</span>' : `stick drives the ${j.side} arm · buttons drive the base`}
-        ${j.battery ? ` · battery ${esc(j.battery)}` : ''} · <button class="link" data-recal="${esc(j.id)}">recalibrate</button></div>
-    </div>`).join('');
-  el.querySelectorAll('button[data-recal]').forEach(b => { b.onclick = () => send({ type: 'recalibrate', id: b.dataset.recal }); });
-  el.querySelectorAll('input[data-motion]').forEach(c => { c.onchange = () => send({ type: 'joycon_motion', id: c.dataset.motion, on: c.checked }); });
+  for (const j of list) {        // live, independent of the signature above: the stick moves every tick
+    const stickEl = document.querySelector(`[data-stick="${CSS.escape(j.id)}"]`);
+    if (!stickEl) continue;
+    const [sx, sy] = j.stick;
+    const drift = Math.abs(sx) > 0.1 || Math.abs(sy) > 0.1;    // close to control.py's 0.15 dead zone
+    stickEl.className = `mono small ${drift ? 'warn' : 'muted'}`;
+    stickEl.textContent = `stick ${sx.toFixed(2)}, ${sy.toFixed(2)}`;
+  }
 }
 
 let padSig = '';

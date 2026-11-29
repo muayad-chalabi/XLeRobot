@@ -470,6 +470,7 @@ class Teleop:
             out.append({"id": jc.id, "side": jc.side, "calibrating": s["calibrating"], "battery": s["battery"],
                         "motion": self.jc_motion.get(jc.id) is not None,
                         "rpy": [round(a, 3) for a in s["rpy"]], "imu_rate": s["imu_rate"],
+                        "stick": [round(x, 3) for x in s["stick"]],
                         "buttons": [b for b, on in s["buttons"].items() if on]})
         return out
 
